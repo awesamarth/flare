@@ -24,6 +24,23 @@ describe('envelope', () => {
     expect(decodeGroup(encodeGroup(off))).toEqual(off);
   });
 
+  it('rejects a live beacon with no location', () => {
+    expect(
+      decodeGroup(
+        JSON.stringify({
+          v: 1,
+          s: 'g',
+          k: 'beacon',
+          id: 'b',
+          active: true,
+          ts: 1,
+        }),
+      ),
+    ).toBeNull();
+    const off = { k: 'beacon' as const, id: 'b', active: false, ts: 1 };
+    expect(decodeGroup(encodeGroup(off))).toMatchObject(off);
+  });
+
   it('keeps scopes apart', () => {
     const chat = { k: 'chat' as const, id: 'a1', text: 'hi', ts: 5 };
     expect(decodeDirect(encodeGroup(chat))).toBeNull();

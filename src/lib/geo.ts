@@ -72,3 +72,20 @@ export function relativeDirection(relativeDeg: number): string {
   }
   return 'ahead left';
 }
+
+/**
+ * "120 m NE", or how close we are when the gap is inside the GPS error:
+ * "you are here" only when the fixes are good enough to say so.
+ */
+export function describeOffset(
+  distance: number,
+  bearing: number,
+  accuracy: number,
+): string {
+  if (distance <= Math.max(10, accuracy)) {
+    return accuracy <= 25
+      ? 'you are here'
+      : `within ${formatDistance(accuracy)}`;
+  }
+  return `${formatDistance(distance)} ${compassPoint(bearing)}`;
+}

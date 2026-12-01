@@ -1,3 +1,4 @@
+import { describeOffset } from '../src/lib/geo';
 import { formatRange, rssiToRange, RssiSmoother } from '../src/lib/proximity';
 
 describe('rssiToRange', () => {
@@ -34,5 +35,13 @@ describe('RssiSmoother', () => {
       last = s.push(-70 + (t % 500 === 0 ? 6 : -6), t);
     }
     expect(last?.trend).toBe('steady');
+  });
+});
+
+describe('describeOffset', () => {
+  it('says "you are here" only with good fixes', () => {
+    expect(describeOffset(8, 0, 12)).toBe('you are here');
+    expect(describeOffset(50, 270, 69)).toBe('within 70 m');
+    expect(describeOffset(120, 45, 20)).toBe('120 m NE');
   });
 });

@@ -25,7 +25,9 @@ export type GroupPayload =
   | { k: 'loc_off'; ts: number }
   | { k: 'profile'; name: string; color: string; ts: number }
   | { k: 'ping'; id: string; to?: string; ts: number }
-  | { k: 'sos'; id: string; active: boolean; loc?: LocationFix; ts: number };
+  | { k: 'sos'; id: string; active: boolean; loc?: LocationFix; ts: number }
+  /** "Everyone come to me": a gather point at the sender's spot. */
+  | { k: 'beacon'; id: string; active: boolean; loc?: LocationFix; ts: number };
 
 export type DirectPayload =
   | { k: 'chat'; id: string; text: string; ts: number }
@@ -154,6 +156,20 @@ export function decodeGroup(content: string): GroupPayload | null {
           ? decodeFix(raw.loc as Raw) ?? undefined
           : undefined;
       return { k: 'sos', id: raw.id, active: raw.active, loc, ts };
+    }
+    case 'beacon': {
+      if (!isStr(raw.id, 64) || typeof raw.active !== 'boolean') {
+        return null;
+      }
+      const loc =
+        raw.loc && typeof raw.loc === 'object'
+          ? decodeFix(raw.loc as Raw) ?? undefined
+          : undefined;
+      // A beacon with nowhere to go is useless.
+      if (raw.active && !loc) {
+        return null;
+      }
+      return { k: 'beacon', id: raw.id, active: raw.active, loc, ts };
     }
     default:
       return null;

@@ -350,14 +350,23 @@ function MessageRow({
   }
   if (message.kind !== 'chat') {
     const danger = message.kind === 'sos';
+    const beacon = message.kind === 'beacon';
     return (
       <View style={styles.systemWrap}>
         <Text
           style={[
             styles.system,
             {
-              color: danger ? theme.danger : theme.muted,
-              backgroundColor: danger ? theme.dangerSoft : theme.surface,
+              color: danger
+                ? theme.danger
+                : beacon
+                ? theme.primary
+                : theme.muted,
+              backgroundColor: danger
+                ? theme.dangerSoft
+                : beacon
+                ? theme.primarySoft
+                : theme.surface,
             },
           ]}
         >

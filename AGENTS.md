@@ -6,7 +6,7 @@ Flare is a React Native mobile app concept for offline friend finding at crowded
 
 - Main experience: a compass/radar screen that points toward friends using phone GPS/GNSS, compass/IMU heading, and offline mesh updates.
 - Users can create groups, join via QR/invite code, set a username, and choose a unique color within each group.
-- Friend location sharing, group chat, pings/SOS, and last-seen/accuracy indicators are core.
+- Friend location sharing, group chat, pings, Beacon ("everyone come to me", main Home button), SOS (emergency, hold the small header pill), and last-seen/accuracy indicators are core.
 - Venue maps are secondary: prefer calibrated event map images for the MVP; consider MapLibre/offline tile packs later.
 
 ## Technical Direction

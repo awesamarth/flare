@@ -11,6 +11,12 @@ import {
   type ProtocolConfig,
   type ProtocolEvent,
 } from '@offline-protocol/mesh-sdk';
+import {
+  bearingDeg,
+  compassPoint,
+  distanceMeters,
+  formatDistance,
+} from '../lib/geo';
 import { putMedia } from '../lib/media';
 import { RssiSmoother } from '../lib/proximity';
 import { shortAddress, makeId } from '../lib/time';
@@ -24,7 +30,7 @@ import {
   type LocationFix,
 } from '../protocol/envelope';
 import { buildGroupLink, buildPersonLink, parseLink } from '../protocol/links';
-import { takenColors, useGroups } from '../state/groups';
+import { BEACON_TTL_MS, takenColors, useGroups } from '../state/groups';
 import {
   directConv,
   groupConv,
@@ -583,6 +589,89 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
           { groupId },
           key,
         );
+      }
+      break;
+    }
+
+    case 'beacon': {
+      const name = nameFor(sender, groupId);
+      const group = groups.groups[groupId];
+      const current = group?.beacon;
+      const endedAt = group?.beaconEnds?.[sender] ?? 0;
+      const ts = clampTs(payload.ts);
+      const key = `beacon:${groupId}`;
+      if (payload.active && payload.loc) {
+        // Already ended (the "ended" overtook it), or older than what we show.
+        if (ts <= endedAt || (current && current.ts > ts)) {
+          break;
+        }
+        const spot = payload.loc;
+        groups.upsertGroup({
+          id: groupId,
+          beacon: {
+            id: payload.id,
+            by: sender,
+            lat: spot.lat,
+            lon: spot.lon,
+            acc: spot.acc,
+            ts,
+          },
+        });
+        messages.add(
+          conv,
+          {
+            id: `${sender}:${payload.id}:on`,
+            from: sender,
+            text: `${name} is calling everyone to them`,
+            ts,
+            mine: false,
+            kind: 'beacon',
+          },
+          activeConversation !== conv,
+        );
+        if (Date.now() - ts >= BEACON_TTL_MS) {
+          break; // Arrived after it expired: keep the record, skip the alarm.
+        }
+        const here = runtime().position;
+        const where = here
+          ? `${formatDistance(distanceMeters(here, spot))} ${compassPoint(
+              bearingDeg(here, spot),
+            )}`
+          : 'Tap to see where';
+        alert(
+          `${name} is calling everyone`,
+          `Head to them · ${where}`,
+          'info',
+          { groupId },
+          key,
+        );
+      } else if (!payload.active) {
+        groups.upsertGroup({
+          id: groupId,
+          beaconEnds: {
+            ...group?.beaconEnds,
+            [sender]: Math.max(endedAt, ts),
+          },
+        });
+        // Ending covers every beacon they lit up to now.
+        if (current?.by === sender && current.ts <= ts) {
+          groups.upsertGroup({ id: groupId, beacon: null });
+          messages.add(
+            conv,
+            {
+              id: `${sender}:${payload.id}:off`,
+              from: sender,
+              text: `${name} ended the beacon`,
+              ts,
+              mine: false,
+              kind: 'beacon',
+            },
+            activeConversation !== conv,
+          );
+          runtime()
+            .alerts.filter(a => a.key === key)
+            .forEach(a => runtime().dismissAlert(a.id));
+        }
       }
       break;
     }
@@ -1219,6 +1308,65 @@ export async function sendSos(groupId: string, active: boolean) {
       ts: Date.now(),
       mine: true,
       kind: 'sos',
+    },
+    false,
+  );
+}
+
+/**
+ * Light (or end) a beacon: everyone in the group is asked to come to where
+ * we're standing right now.
+ */
+export async function sendBeacon(groupId: string, active: boolean) {
+  const p = requireProtocol();
+  const group = useGroups.getState().groups[groupId];
+  const position = runtime().position;
+  if (active && !position) {
+    throw new Error(
+      "Flare doesn't know where you are yet. Wait for GPS, then try again.",
+    );
+  }
+  const self = me() ?? '';
+  const current = group?.beacon;
+  const id = active ? makeId() : current?.by === self ? current.id : null;
+  if (!id) {
+    return;
+  }
+  const ts = Date.now();
+  await p.meshSendGroupMessage(
+    groupId,
+    encodeGroup({
+      k: 'beacon',
+      id,
+      active,
+      loc: active ? position : undefined,
+      ts,
+    }),
+    'high',
+  );
+  useGroups.getState().upsertGroup({
+    id: groupId,
+    beacon:
+      active && position
+        ? {
+            id,
+            by: self,
+            lat: position.lat,
+            lon: position.lon,
+            acc: position.acc,
+            ts,
+          }
+        : null,
+  });
+  useMessages.getState().add(
+    groupConv(groupId),
+    {
+      id: `${id}:${active ? 'on' : 'off'}`,
+      from: self,
+      text: active ? 'You called everyone to you' : 'You ended your beacon',
+      ts,
+      mine: true,
+      kind: 'beacon',
     },
     false,
   );

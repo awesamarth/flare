@@ -10,6 +10,7 @@ import {
   broadcastLocation,
   broadcastLocationOff,
   handleScan,
+  sendBeacon,
   sendChat,
   sendPhoto,
   startMesh,
@@ -327,6 +328,109 @@ describe('group messages', () => {
       encodeGroup({ k: 'profile', name: 'Zed', color: '#00D084', ts: 1 }),
     );
     expect(useGroups.getState().groups[G]?.myColor).toBe('#00D084');
+  });
+});
+
+describe('beacon', () => {
+  const spot = { lat: 28.6128, lon: 77.372, acc: 8, ts: 1 };
+  const beacon = () => useGroups.getState().groups[G]?.beacon;
+
+  it('calls us over with distance and direction', async () => {
+    useRuntime.setState({
+      position: { lat: 28.6128 - 0.0009, lon: 77.372, acc: 5, ts: 1 },
+    });
+    const ts = Date.now();
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'beacon', id: 'b1', active: true, loc: spot, ts }),
+    );
+    expect(beacon()).toMatchObject({ id: 'b1', by: BOB, lat: spot.lat });
+    expect(useRuntime.getState().alerts).toEqual([
+      expect.objectContaining({
+        key: `beacon:${G}`,
+        body: expect.stringMatching(/100 m N$/),
+      }),
+    ]);
+    expect(messagesIn()[0]).toMatchObject({ kind: 'beacon' });
+  });
+
+  it('keeps the newest beacon; a late end of an older one leaves it', async () => {
+    const ts = Date.now();
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'beacon', id: 'b2', active: true, loc: spot, ts }),
+    );
+    await groupMessage(
+      BOB,
+      encodeGroup({
+        k: 'beacon',
+        id: 'b1',
+        active: true,
+        loc: spot,
+        ts: ts - 5000,
+      }),
+    );
+    expect(beacon()?.id).toBe('b2');
+    // b1 was ended before b2 was lit, so that late "ended" leaves b2 alone.
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'beacon', id: 'b1', active: false, ts: ts - 2000 }),
+    );
+    expect(beacon()?.id).toBe('b2');
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'beacon', id: 'b2', active: false, ts }),
+    );
+    expect(beacon()).toBeNull();
+    expect(useRuntime.getState().alerts).toEqual([]);
+  });
+
+  it('stays ended when "ended" arrives before "lit"', async () => {
+    const ts = Date.now();
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'beacon', id: 'b4', active: false, ts: ts + 1 }),
+    );
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'beacon', id: 'b4', active: true, loc: spot, ts }),
+    );
+    expect(beacon()).toBeFalsy();
+    expect(useRuntime.getState().alerts).toEqual([]);
+  });
+
+  it('does not alarm for a beacon that already expired', async () => {
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'beacon', id: 'b3', active: true, loc: spot, ts: 1000 }),
+    );
+    expect(beacon()?.id).toBe('b3');
+    expect(useRuntime.getState().alerts).toEqual([]);
+  });
+
+  it('needs a GPS fix to light one', async () => {
+    useRuntime.setState({ position: undefined });
+    await expect(sendBeacon(G, true)).rejects.toThrow(/GPS/);
+    expect(mockProtocol.meshSendGroupMessage).not.toHaveBeenCalled();
+  });
+
+  it('lights and ends our own beacon', async () => {
+    useRuntime.setState({ position: spot });
+    await sendBeacon(G, true);
+    expect(beacon()).toMatchObject({ by: ME, lat: spot.lat });
+    await sendBeacon(G, false);
+    expect(beacon()).toBeNull();
+    const sent = (
+      mockProtocol.meshSendGroupMessage.mock.calls as unknown as [
+        string,
+        string,
+      ][]
+    ).map(c => JSON.parse(c[1]));
+    expect(sent.map(m => [m.k, m.active])).toEqual([
+      ['beacon', true],
+      ['beacon', false],
+    ]);
+    expect(sent[0].id).toBe(sent[1].id);
   });
 });
 

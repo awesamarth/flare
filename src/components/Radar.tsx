@@ -33,6 +33,9 @@ type Props = {
   /** The group's meeting point, relative to us. */
   meet?: { distance: number; bearing: number };
   onSelectMeet?: () => void;
+  /** Someone's live beacon (a call to gather), relative to us. */
+  beacon?: { distance: number; bearing: number; name: string };
+  onSelectBeacon?: () => void;
 };
 
 export function Radar({
@@ -43,6 +46,8 @@ export function Radar({
   onSelect,
   meet,
   onSelectMeet,
+  beacon,
+  onSelectBeacon,
 }: Props) {
   const theme = useTheme();
   const center = size / 2;
@@ -52,10 +57,10 @@ export function Radar({
   const range = useMemo(() => {
     const farthest = members.reduce(
       (max, m) => Math.max(max, m.distance),
-      meet?.distance ?? 0,
+      Math.max(meet?.distance ?? 0, beacon?.distance ?? 0),
     );
     return RANGES.find(r => r >= farthest * 1.15) ?? RANGES[RANGES.length - 1];
-  }, [members, meet?.distance]);
+  }, [members, meet?.distance, beacon?.distance]);
 
   // Square-root scale: keeps close friends from collapsing into the center.
   const toPx = (meters: number) =>
@@ -82,6 +87,17 @@ export function Radar({
     ? (() => {
         const r = toPx(meet.distance);
         const angle = ((meet.bearing - rotation - 90) * Math.PI) / 180;
+        return {
+          x: center + Math.cos(angle) * r,
+          y: center + Math.sin(angle) * r,
+        };
+      })()
+    : undefined;
+
+  const beaconPos = beacon
+    ? (() => {
+        const r = toPx(beacon.distance);
+        const angle = ((beacon.bearing - rotation - 90) * Math.PI) / 180;
         return {
           x: center + Math.cos(angle) * r,
           y: center + Math.sin(angle) * r,
@@ -192,6 +208,39 @@ export function Radar({
           </G>
         ) : null}
 
+        {beaconPos ? (
+          <G>
+            <Circle
+              cx={beaconPos.x}
+              cy={beaconPos.y}
+              r={22}
+              fill="none"
+              stroke={theme.primary}
+              strokeWidth={2}
+              opacity={0.45}
+            />
+            <Circle
+              cx={beaconPos.x}
+              cy={beaconPos.y}
+              r={10}
+              fill={theme.primary}
+              stroke={theme.surface}
+              strokeWidth={3}
+            />
+            <SvgText
+              x={beaconPos.x}
+              y={beaconPos.y + 36}
+              fill={theme.primary}
+              fontSize={10}
+              fontWeight="900"
+              letterSpacing={1}
+              textAnchor="middle"
+            >
+              BEACON
+            </SvgText>
+          </G>
+        ) : null}
+
         {placed.map(({ member, x, y, halo }) => (
           <G key={member.address} opacity={member.stale ? 0.45 : 1}>
             {halo > MARKER_R ? (
@@ -287,6 +336,23 @@ export function Radar({
           style={[
             styles.hit,
             { left: meetPos.x - MARKER_R - 6, top: meetPos.y - MARKER_R - 6 },
+          ]}
+        />
+      ) : null}
+      {beaconPos && onSelectBeacon ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${beacon?.name}'s beacon, ${formatDistance(
+            beacon?.distance ?? 0,
+          )}`}
+          onPress={onSelectBeacon}
+          hitSlop={8}
+          style={[
+            styles.hit,
+            {
+              left: beaconPos.x - MARKER_R - 6,
+              top: beaconPos.y - MARKER_R - 6,
+            },
           ]}
         />
       ) : null}

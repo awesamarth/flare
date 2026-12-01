@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BeaconButton } from '../components/BeaconButton';
 import { MeshStatusPill } from '../components/MeshStatusPill';
 import { Radar } from '../components/Radar';
 import { SosButton } from '../components/SosButton';
@@ -8,6 +9,7 @@ import { Avatar, Badge, Button } from '../components/ui';
 import {
   bearingDeg,
   compassPoint,
+  describeOffset,
   distanceMeters,
   formatDistance,
   relativeDirection,
@@ -21,7 +23,7 @@ import { requestPocketMode, setLocationSharing } from '../services/location';
 import { openCode } from '../services/codes';
 import { sendPing, startMesh } from '../services/mesh';
 import { scanQr } from '../services/scanner';
-import { useGroups } from '../state/groups';
+import { liveBeacon, useGroups } from '../state/groups';
 import { useProfile } from '../state/profile';
 import { directConv, groupConv, useMessages } from '../state/messages';
 import { useRuntime } from '../state/runtime';
@@ -44,6 +46,7 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const proximity = useRuntime(s => s.proximity);
   const backgroundLocation = useRuntime(s => s.backgroundLocation);
   const shareLocation = useProfile(s => s.shareLocation);
+  const myAddress = useProfile(s => s.address);
 
   const newest = Object.values(groups).sort(
     (a, b) => b.createdAt - a.createdAt,
@@ -86,6 +89,21 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
       ? {
           distance: distanceMeters(position, meet),
           bearing: bearingDeg(position, meet),
+        }
+      : undefined;
+  const beacon = liveBeacon(group, now);
+  const myBeacon = !!beacon && beacon.by === myAddress;
+  const beaconName = beacon
+    ? myBeacon
+      ? 'You'
+      : group?.members[beacon.by]?.name ?? shortAddress(beacon.by)
+    : '';
+  const beaconWhere =
+    beacon && !myBeacon && position
+      ? {
+          distance: distanceMeters(position, beacon),
+          bearing: bearingDeg(position, beacon),
+          name: beaconName,
         }
       : undefined;
   const selectedProx = selected ? proximity[selected] : undefined;
@@ -204,7 +222,17 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
             {group?.name ?? 'No group yet'}
           </Text>
         </Pressable>
-        <MeshStatusPill onPress={() => navigation.navigate('Status')} />
+        <View style={styles.headerRight}>
+          {group ? (
+            <SosButton
+              groupId={group.id}
+              active={!!group.mySos}
+              disabled={!meshRunning}
+              compact
+            />
+          ) : null}
+          <MeshStatusPill onPress={() => navigation.navigate('Status')} />
+        </View>
       </View>
 
       {meshProblem ? (
@@ -283,6 +311,12 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
               setSelected(prev => (prev === address ? undefined : address))
             }
             meet={meetWhere}
+            beacon={beaconWhere}
+            onSelectBeacon={
+              beacon && group?.members[beacon.by]
+                ? () => setSelected(beacon.by)
+                : undefined
+            }
             onSelectMeet={
               group
                 ? () => navigation.navigate('Meet', { groupId: group.id })
@@ -493,6 +527,35 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
                 Details
               </Text>
             </Pressable>
+            {beacon ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  group.members[beacon.by] ? setSelected(beacon.by) : undefined
+                }
+                style={[styles.meetRow, { borderColor: theme.border }]}
+              >
+                <Text style={[styles.meetIcon, { color: theme.primary }]}>
+                  ◉
+                </Text>
+                <Text
+                  style={[styles.meetText, { color: theme.text }]}
+                  numberOfLines={1}
+                >
+                  {myBeacon
+                    ? `Your beacon is on · ${formatAgo(beacon.ts, now)}`
+                    : `${beaconName} is calling everyone${
+                        beaconWhere
+                          ? ` · ${describeOffset(
+                              beaconWhere.distance,
+                              beaconWhere.bearing,
+                              beacon.acc + (position?.acc ?? 0),
+                            )}`
+                          : ''
+                      }`}
+                </Text>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               onPress={() => navigation.navigate('Meet', { groupId: group.id })}
@@ -505,14 +568,13 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
               >
                 {meet
                   ? `Meet: ${meet.label}${meet.when ? ` · ${meet.when}` : ''}${
-                      !meetWhere
-                        ? ''
-                        : meetWhere.distance <=
-                          Math.max(10, meet.acc + (position?.acc ?? 0))
-                        ? ' · you are here'
-                        : ` · ${formatDistance(
+                      meetWhere
+                        ? ` · ${describeOffset(
                             meetWhere.distance,
-                          )} ${compassPoint(meetWhere.bearing)}`
+                            meetWhere.bearing,
+                            meet.acc + (position?.acc ?? 0),
+                          )}`
+                        : ''
                     }`
                   : 'Set a meeting point'}
               </Text>
@@ -539,9 +601,10 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
                 style={[styles.flex, styles.gap]}
               />
               <View style={styles.gap}>
-                <SosButton
+                <BeaconButton
                   groupId={group.id}
-                  active={!!group.mySos}
+                  groupName={group.name}
+                  active={myBeacon}
                   disabled={!meshRunning}
                 />
               </View>
@@ -579,6 +642,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 20 },
   flex: { flex: 1 },
   gap: { marginLeft: 10 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

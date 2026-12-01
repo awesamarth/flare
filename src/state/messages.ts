@@ -24,7 +24,7 @@ export type ChatMessage = {
   text: string;
   ts: number;
   mine: boolean;
-  kind: 'chat' | 'ping' | 'sos' | 'system' | 'photo';
+  kind: 'chat' | 'ping' | 'sos' | 'beacon' | 'system' | 'photo';
   /** For photos: key into the media store, plus size for layout. */
   mediaId?: string;
   width?: number;

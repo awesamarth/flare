@@ -37,6 +37,31 @@ export type MeetPoint = {
   ts: number;
 };
 
+/**
+ * "Everyone come here": one live gather point per group, at the spot where
+ * someone lit it. Newest wins. Expires on its own after BEACON_TTL_MS.
+ */
+export type Beacon = {
+  id: string;
+  /** Who lit it (may be this device's address). */
+  by: string;
+  lat: number;
+  lon: number;
+  acc: number;
+  ts: number;
+};
+
+export const BEACON_TTL_MS = 30 * 60_000;
+
+/** The group's beacon if it's still live. */
+export function liveBeacon(
+  group: { beacon?: Beacon | null } | undefined,
+  now: number,
+): Beacon | undefined {
+  const beacon = group?.beacon;
+  return beacon && now - beacon.ts < BEACON_TTL_MS ? beacon : undefined;
+}
+
 /** [lng, lat] for the image's top-left, top-right, bottom-right, bottom-left. */
 export type LngLatQuad = [
   [number, number],
@@ -77,6 +102,12 @@ export type Group = {
   /** Whether this device currently has an SOS raised in the group. */
   mySos?: boolean;
   meet?: MeetPoint | null;
+  beacon?: Beacon | null;
+  /**
+   * When each member last ended a beacon (their clock). The mesh can deliver
+   * "ended" before "lit", so a beacon lit at or before this stays dead.
+   */
+  beaconEnds?: Record<string, number>;
   eventMap?: EventMap | null;
 };
 

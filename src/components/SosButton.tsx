@@ -11,10 +11,13 @@ export function SosButton({
   groupId,
   active,
   disabled,
+  compact,
 }: {
   groupId: string;
   active: boolean;
   disabled: boolean;
+  /** Small pill for the Home header. */
+  compact?: boolean;
 }) {
   const theme = useTheme();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -41,7 +44,8 @@ export function SosButton({
         variant="danger"
         loading={busy}
         onPress={() => send(false)}
-        style={styles.button}
+        style={compact ? styles.compact : styles.button}
+        compact={compact}
       />
     );
   }
@@ -67,8 +71,9 @@ export function SosButton({
       onPressIn={start}
       onPressOut={end}
       style={({ pressed }) => [
-        styles.button,
+        compact ? styles.compact : styles.button,
         styles.hold,
+        compact && styles.holdCompact,
         {
           borderColor: theme.danger,
           backgroundColor: pressed ? theme.danger : theme.dangerSoft,
@@ -103,4 +108,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   label: { fontSize: 15, fontWeight: '900' },
+  compact: { minWidth: 0 },
+  holdCompact: { height: 36, borderRadius: 18, paddingHorizontal: 12 },
 });
