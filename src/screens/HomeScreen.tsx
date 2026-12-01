@@ -401,9 +401,9 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
                 label="Direction"
                 value={
                   selectedLocated
-                    ? `${compassPoint(selectedLocated.bearing)} ${Math.round(
-                        selectedLocated.bearing,
-                      )}°`
+                    ? `${compassPoint(selectedLocated.bearing)} ${
+                        Math.round(selectedLocated.bearing) % 360
+                      }°`
                     : '—'
                 }
               />

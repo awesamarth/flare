@@ -350,6 +350,10 @@ function attachListeners(p: OfflineProtocol) {
   on(p, 'message_undeliverable', event =>
     useMessages.getState().onMeshFailed(event.message_id),
   );
+  // Photos: media_sent means every chunk was acked by the recipient.
+  on(p, 'media_sent', event =>
+    useMessages.getState().onMeshDelivered(event.file_id),
+  );
   on(p, 'media_send_failed', event =>
     useMessages.getState().onMeshFailed(event.file_id),
   );
@@ -402,9 +406,10 @@ function alert(
   body: string,
   tone: 'info' | 'danger',
   target?: { groupId?: string; address?: string },
+  key?: string,
 ) {
-  runtime().pushAlert({ id: makeId(), title, body, tone, target });
-  notifySystem(title, body, tone, target).catch(() => {});
+  runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
+  notifySystem(title, body, tone, target, key).catch(() => {});
   Vibration.vibrate(tone === 'danger' ? [0, 500, 200, 500, 200, 500] : 250);
 }
 
@@ -560,10 +565,24 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
         },
         activeConversation !== conv,
       );
+      // Same key, so "OK now" replaces the SOS banner and notification.
+      const key = `sos:${groupId}:${sender}`;
       if (payload.active) {
-        alert(`SOS from ${name}`, 'Tap to see where they are', 'danger', {
-          groupId,
-        });
+        alert(
+          `SOS from ${name}`,
+          'Tap to see where they are',
+          'danger',
+          { groupId },
+          key,
+        );
+      } else {
+        alert(
+          `${name} is OK now`,
+          'They cancelled their SOS',
+          'info',
+          { groupId },
+          key,
+        );
       }
       break;
     }

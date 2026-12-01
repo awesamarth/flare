@@ -340,13 +340,8 @@ function MessageRow({
           {formatClock(message.ts)}
           {message.mine && message.status
             ? ` · ${
-                message.status === 'failed'
-                  ? 'Not sent'
-                  : message.status === 'nobody'
-                  ? 'No one else in this group yet'
-                  : message.status === 'sending'
-                  ? 'Sending…'
-                  : 'Sent'
+                // Photos have no retry, so no "tap to retry".
+                message.status === 'failed' ? 'Not sent' : statusLabel(message)
               }`
             : ''}
         </Text>

@@ -11,6 +11,7 @@ import {
   broadcastLocationOff,
   handleScan,
   sendChat,
+  sendPhoto,
   startMesh,
   stopMesh,
 } from '../src/services/mesh';
@@ -42,6 +43,8 @@ const mockProtocol = {
   meshGetMemberRole: jest.fn(async () => 'member'),
   meshSendGroupMessage: jest.fn(async () => ['m1', 'm2']),
   sendMessage: jest.fn(async () => 'dm1'),
+  sendMedia: jest.fn(async () => 'f0'),
+  requestFastLink: jest.fn(async () => {}),
   parseInvite: jest.fn(async (_blob: string) => ({
     address: 'off1admin',
     petname: 'Admin' as string | null,
@@ -270,6 +273,24 @@ describe('group messages', () => {
     expect(messagesIn()[0]).toMatchObject({ kind: 'sos' });
   });
 
+  it('replaces the SOS alert once they cancel', async () => {
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'sos', id: 's1', active: true, ts: 10 }),
+    );
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'sos', id: 's1', active: false, ts: 20 }),
+    );
+    expect(member(BOB)?.sos?.active).toBe(false);
+    expect(useRuntime.getState().alerts).toEqual([
+      expect.objectContaining({
+        tone: 'info',
+        title: expect.stringMatching(/OK now/),
+      }),
+    ]);
+  });
+
   it('only alerts on pings meant for us', async () => {
     await groupMessage(
       BOB,
@@ -478,6 +499,26 @@ describe('sending chat', () => {
       latency_ms: 1,
       hop_count: 1,
       transport: 'BLE',
+    });
+    expect(messagesIn()[0]).toMatchObject({
+      status: 'delivered',
+      delivered: 1,
+    });
+  });
+
+  it('marks a photo delivered once every chunk is acked', async () => {
+    mockProtocol.sendMedia.mockResolvedValueOnce('f1');
+    await sendPhoto(groupConv(G), {
+      base64: 'aGk=',
+      mime: 'image/jpeg',
+      width: 1,
+      height: 1,
+    });
+    expect(messagesIn()[0]).toMatchObject({ kind: 'photo', status: 'sent' });
+    await emit('media_sent', {
+      file_id: 'f1',
+      content_type: 'image',
+      recipient: BOB,
     });
     expect(messagesIn()[0]).toMatchObject({
       status: 'delivered',

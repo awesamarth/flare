@@ -34,6 +34,8 @@ export type Alert = {
   tone: 'info' | 'danger';
   /** Where tapping the alert should go. */
   target?: { groupId?: string; address?: string };
+  /** A later alert with the same key replaces this one (SOS → "OK now"). */
+  key?: string;
 };
 
 type RuntimeState = {
@@ -85,7 +87,14 @@ export const useRuntime = create<RuntimeState>()(set => ({
   setProximity: (id, p) =>
     set(state => ({ proximity: { ...state.proximity, [id]: p } })),
   pushAlert: alert =>
-    set(state => ({ alerts: [...state.alerts.slice(-4), alert] })),
+    set(state => ({
+      alerts: [
+        ...state.alerts
+          .filter(a => !alert.key || a.key !== alert.key)
+          .slice(-4),
+        alert,
+      ],
+    })),
   dismissAlert: id =>
     set(state => ({ alerts: state.alerts.filter(a => a.id !== id) })),
 }));

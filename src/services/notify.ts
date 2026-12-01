@@ -87,6 +87,8 @@ export async function notifySystem(
   body: string,
   tone: 'info' | 'danger',
   target?: NotifyTarget,
+  /** Replaces an earlier notification with the same key. */
+  key?: string,
 ) {
   if (AppState.currentState === 'active') {
     return;
@@ -101,6 +103,7 @@ export async function notifySystem(
   }
   try {
     await notifee.displayNotification({
+      id: key,
       title,
       body: body || undefined,
       data,
