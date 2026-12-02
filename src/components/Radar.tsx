@@ -117,8 +117,16 @@ export function Radar({
     return { x: center + Math.cos(angle) * r, y: center + Math.sin(angle) * r };
   };
 
+  // A friend right next to us still gets a dot just outside our own marker
+  // (r 15), so neither hides the other and it stays tappable.
+  const minFriendPx = 15 + MARKER_R + 4;
   const placed = members.map(member => {
-    const p = at(member.bearing, member.distance);
+    const r = Math.max(minFriendPx, toPx(member.distance));
+    const angle = ((member.bearing - rotation - 90) * Math.PI) / 180;
+    const p = {
+      x: center + Math.cos(angle) * r,
+      y: center + Math.sin(angle) * r,
+    };
     const halo = Math.min(
       radius,
       (toPx(member.distance + member.accuracy) -

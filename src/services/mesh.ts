@@ -1050,7 +1050,8 @@ export async function broadcastLocation(fix: LocationFix): Promise<boolean> {
       await protocol.meshSendGroupMessage(
         group.id,
         encodeGroup({ k: 'loc', ...fix }),
-        'low',
+        // 'low' was lost on a busy Bluetooth link more often than not.
+        'medium',
       );
       sent = true;
     } catch (error) {
