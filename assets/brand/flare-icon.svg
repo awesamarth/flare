@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+  <!-- Flare app icon, "radar sticker". 108 grid = Android adaptive size; keep the mark inside the middle 66. -->
+  <rect width="108" height="108" fill="#c8ff1a"/>
+  <circle cx="56.5" cy="56.5" r="29" fill="#141414"/>
+  <circle cx="54" cy="54" r="29" fill="#f2ecdf" stroke="#141414" stroke-width="3.5"/>
+  <circle cx="54" cy="54" r="15" fill="none" stroke="#141414" stroke-opacity=".14" stroke-width="2.5"/>
+  <circle cx="68" cy="40" r="7.5" fill="#ff5cb8" stroke="#141414" stroke-width="3"/>
+  <circle cx="54" cy="54" r="9" fill="#141414"/>
+  <path d="M54 48 L58.5 58.5 L54 56 L49.5 58.5 Z" fill="#c8ff1a"/>
+</svg>
