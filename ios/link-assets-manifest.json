@@ -1,0 +1,33 @@
+{
+  "migIndex": 1,
+  "data": [
+    {
+      "path": "assets/fonts/Archivo-Bold.ttf",
+      "sha1": "36522054792841b757c4be31a912d0570b2e2009"
+    },
+    {
+      "path": "assets/fonts/Archivo-ExtraBold.ttf",
+      "sha1": "cbc0d031256fb8b4203b9154464e2f32786ad810"
+    },
+    {
+      "path": "assets/fonts/Archivo-Heavy.ttf",
+      "sha1": "44bb06cb298a0516995503aa7e6549842e0cd102"
+    },
+    {
+      "path": "assets/fonts/Archivo-Medium.ttf",
+      "sha1": "59269b14569b3a1cea895cc4f6e1f00ca1402f0f"
+    },
+    {
+      "path": "assets/fonts/Archivo-SemiBold.ttf",
+      "sha1": "777c922165653e8dd924f0cb74bf137d991262d6"
+    },
+    {
+      "path": "assets/fonts/ArchivoBlack-Regular.ttf",
+      "sha1": "fe9f8f64a6ca450a1196a3f08c3986f42f22a905"
+    },
+    {
+      "path": "assets/fonts/OFL.txt",
+      "sha1": "538078d18f7f99f5d9fe5107d95995df9dc0fb70"
+    }
+  ]
+}

@@ -116,34 +116,15 @@ export default function App() {
         <Stack.Navigator
           initialRouteName={hasProfile ? 'Home' : 'Onboarding'}
           screenOptions={{
-            headerShadowVisible: false,
-            headerBackButtonDisplayMode: 'minimal',
-            headerTitleStyle: { fontWeight: '800' },
+            // Every screen draws its own TopBar in the app's style.
+            headerShown: false,
+            contentStyle: { backgroundColor: theme.background },
           }}
         >
-          <Stack.Screen
-            name="Onboarding"
-            component={OnboardingScreen}
-            options={({ route }) => ({
-              headerShown: route.params?.edit === true,
-              title: 'Profile',
-            })}
-          />
-          <Stack.Screen
-            name="Home"
-            component={HomeScreen}
-            options={{ headerShown: false }}
-          />
-          <Stack.Screen
-            name="Groups"
-            component={GroupsScreen}
-            options={{ title: 'Groups' }}
-          />
-          <Stack.Screen
-            name="NewGroup"
-            component={NewGroupScreen}
-            options={{ title: 'New group', presentation: 'modal' }}
-          />
+          <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+          <Stack.Screen name="Home" component={HomeScreen} />
+          <Stack.Screen name="Groups" component={GroupsScreen} />
+          <Stack.Screen name="NewGroup" component={NewGroupScreen} />
           <Stack.Screen name="Group" component={GroupScreen} />
           <Stack.Screen name="Chat" component={ChatScreen} />
           <Stack.Screen name="ShareCode" component={ShareCodeScreen} />
@@ -151,11 +132,7 @@ export default function App() {
           <Stack.Screen name="Find" component={FindScreen} />
           <Stack.Screen name="Meet" component={MeetScreen} />
           <Stack.Screen name="Map" component={MapScreen} />
-          <Stack.Screen
-            name="Status"
-            component={StatusScreen}
-            options={{ title: 'Status' }}
-          />
+          <Stack.Screen name="Status" component={StatusScreen} />
         </Stack.Navigator>
       </NavigationContainer>
       <AlertHost />

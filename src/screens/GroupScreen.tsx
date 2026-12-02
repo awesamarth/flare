@@ -1,20 +1,16 @@
-import React, { useLayoutEffect, useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Avatar,
   Button,
   Card,
   ColorPicker,
+  Row,
   SectionTitle,
+  TopBar,
 } from '../components/ui';
-import { formatDistance } from '../lib/geo';
+import { compassPoint, formatDistance } from '../lib/geo';
 import { formatRange, isFresh, rssiToRange } from '../lib/proximity';
 import { formatAgo, shortAddress } from '../lib/time';
 import { STALE_MS, useGroupRadar } from '../lib/useGroupRadar';
@@ -31,7 +27,7 @@ import {
 import { scanQr } from '../services/scanner';
 import { takenColors, useGroups } from '../state/groups';
 import { useRuntime } from '../state/runtime';
-import { MEMBER_COLORS, useTheme } from '../theme';
+import { MEMBER_COLORS, palette, type, useTheme } from '../theme';
 
 /** Group details: join requests, people, your color, admin tools. */
 export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
@@ -44,17 +40,17 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
   const proximity = useRuntime(s => s.proximity);
   const { members, located } = useGroupRadar(group, now, theme.faint);
   const [busy, setBusy] = useState<string | null>(null);
-
-  useLayoutEffect(() => {
-    navigation.setOptions({ title: group?.name ?? 'Group' });
-  }, [navigation, group?.name]);
+  const insets = useSafeAreaInsets();
 
   if (!group) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.background }]}>
-        <Text style={{ color: theme.muted }}>
-          This group is no longer on this phone.
-        </Text>
+      <View style={[styles.flex, { backgroundColor: theme.background }]}>
+        <TopBar title="Crew" onBack={() => navigation.goBack()} />
+        <View style={styles.center}>
+          <Text style={[type.body(14), { color: theme.muted }]}>
+            This crew is no longer on this phone.
+          </Text>
+        </View>
       </View>
     );
   }
@@ -87,7 +83,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
         );
       } else {
         Alert.alert(
-          'That was a group code',
+          'That was a crew code',
           'To add someone, scan their personal code.',
         );
       }
@@ -95,7 +91,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
 
   const confirmLeave = () =>
     Alert.alert(
-      'Leave group?',
+      'Leave crew?',
       `You'll stop sharing your location with ${group.name}.`,
       [
         { text: 'Cancel', style: 'cancel' },
@@ -121,116 +117,167 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
         (distanceOf(b.address) ?? Infinity),
     );
 
+  const requests = Object.values(group.joinRequests);
+  const located_ = (address: string) =>
+    located.find(l => l.member.address === address);
+
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-    >
-      {Object.values(group.joinRequests).map(request => (
-        <Card key={request.address} style={styles.block}>
-          <View style={styles.row}>
-            <Avatar name={request.name} color={request.color} size={36} />
-            <View style={[styles.flex, styles.gap]}>
-              <Text style={[styles.title, { color: theme.text }]}>
-                {request.name}
-              </Text>
-              <Text style={[styles.sub, { color: theme.muted }]}>
-                wants to join · {formatAgo(request.requestedAt, now)}
-              </Text>
-            </View>
-          </View>
-          <View style={[styles.row, styles.top]}>
-            <Button
-              label="Approve"
-              compact
-              loading={busy === `approve:${request.address}`}
-              onPress={() =>
-                run(`approve:${request.address}`, () =>
-                  approveJoin(groupId, request.address),
-                )
-              }
-              style={styles.flex}
-            />
-            <Button
-              label="Decline"
-              variant="secondary"
-              compact
-              onPress={() => declineJoin(groupId, request.address)}
-              style={[styles.flex, styles.gap]}
-            />
-          </View>
-        </Card>
-      ))}
-
-      <Button
-        label="Invite friends"
-        disabled={!meshRunning}
-        onPress={() => navigation.navigate('ShareCode', { groupId })}
-        style={styles.block}
+    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <TopBar
+        title={group.name}
+        subtitle={`${group.isAdmin ? 'You made this' : 'You joined'} · ${
+          members.length + 1
+        } of you`}
+        onBack={() => navigation.goBack()}
       />
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 28 },
+        ]}
+      >
+        <Button
+          label="Invite to the crew"
+          icon="qr"
+          size="lg"
+          disabled={!meshRunning}
+          onPress={() => navigation.navigate('ShareCode', { groupId })}
+        />
 
-      <View style={styles.block}>
-        <SectionTitle>{`People (${members.length + 1})`}</SectionTitle>
+        {requests.length > 0 ? (
+          <>
+            <SectionTitle style={styles.section}>
+              {`Wants in · ${requests.length}`}
+            </SectionTitle>
+            {requests.map(request => (
+              <Card
+                key={request.address}
+                background={palette.pink}
+                style={styles.request}
+              >
+                <View style={styles.row}>
+                  <Avatar name={request.name} color={request.color} size={34} />
+                  <View style={styles.flex}>
+                    <Text
+                      style={[type.label(13, 0.02), { color: palette.ink }]}
+                    >
+                      {request.name}
+                    </Text>
+                    <Text style={[type.meta(11.5), styles.onPinkSoft]}>
+                      Asked {formatAgo(request.requestedAt, now)} · stay close
+                      till they're in
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.requestActions}>
+                  <Button
+                    label="Let them in"
+                    variant="black"
+                    size="sm"
+                    loading={busy === `approve:${request.address}`}
+                    onPress={() =>
+                      run(`approve:${request.address}`, () =>
+                        approveJoin(groupId, request.address),
+                      )
+                    }
+                    style={styles.flex}
+                  />
+                  <Button
+                    label="Not now"
+                    variant="white"
+                    size="sm"
+                    onPress={() => declineJoin(groupId, request.address)}
+                    style={styles.flex}
+                  />
+                </View>
+              </Card>
+            ))}
+          </>
+        ) : null}
+
+        <SectionTitle style={styles.section}>
+          {`Crew · ${members.length + 1}`}
+        </SectionTitle>
         {sorted.length === 0 ? (
-          <Text style={[styles.sub, { color: theme.muted }]}>
+          <Text style={[type.body(13), { color: theme.muted }]}>
             Just you. Share the invite code, or scan someone's personal code to
             add them.
           </Text>
         ) : (
-          sorted.map(member => {
-            const distance = distanceOf(member.address);
-            const prox = proximity[member.address];
-            const ble = isFresh(prox, now)
-              ? formatRange(rssiToRange(prox.rssi))
-              : undefined;
-            return (
-              <Pressable
-                key={member.address}
-                accessibilityRole="button"
-                onPress={() =>
-                  navigation.navigate('Find', {
-                    address: member.address,
-                    groupId,
-                  })
-                }
-                style={[
-                  styles.row,
-                  styles.member,
-                  { borderColor: theme.border },
-                ]}
-              >
-                <Avatar
-                  name={member.name}
-                  color={member.color ?? theme.faint}
-                  size={36}
-                  dimmed={
-                    !member.lastHeardAt || now - member.lastHeardAt > STALE_MS
+          <Card style={styles.people}>
+            {sorted.map((member, index) => {
+              const where = located_(member.address);
+              const prox = proximity[member.address];
+              const ble = isFresh(prox, now)
+                ? formatRange(rssiToRange(prox.rssi))
+                : undefined;
+              const old = !!member.loc && now - member.loc.ts > STALE_MS;
+              const quiet =
+                !member.lastHeardAt || now - member.lastHeardAt > STALE_MS;
+              return (
+                <Row
+                  key={member.address}
+                  last={index === sorted.length - 1}
+                  accessibilityLabel={`Find ${member.name ?? 'them'}`}
+                  onPress={() =>
+                    navigation.navigate('Find', {
+                      address: member.address,
+                      groupId,
+                    })
                   }
-                />
-                <View style={[styles.flex, styles.gap]}>
-                  <Text style={[styles.title, { color: theme.text }]}>
-                    {member.name ?? shortAddress(member.address)}
-                    {member.sos?.active ? '  · SOS' : ''}
-                  </Text>
-                  <Text style={[styles.sub, { color: theme.muted }]}>
-                    {member.lastHeardAt
-                      ? `Heard ${formatAgo(member.lastHeardAt, now)}`
-                      : 'Not heard from yet'}
-                    {member.locPausedAt ? ' · location paused' : ''}
-                  </Text>
-                </View>
-                <Text style={[styles.title, { color: theme.text }]}>
-                  {ble ??
-                    (distance !== undefined ? formatDistance(distance) : '—')}
-                </Text>
-              </Pressable>
-            );
-          })
+                  style={quiet && styles.quiet}
+                >
+                  <Avatar
+                    name={member.name}
+                    color={member.color ?? theme.faint}
+                    size={32}
+                  />
+                  <View style={styles.flex}>
+                    <View style={styles.nameRow}>
+                      <Text
+                        numberOfLines={1}
+                        style={[type.label(13, 0.02), { color: theme.text }]}
+                      >
+                        {member.name ?? shortAddress(member.address)}
+                      </Text>
+                      {member.sos?.active ? (
+                        <Tag label="SOS" color={palette.red} fg="#FFFFFF" />
+                      ) : member.locPausedAt ? (
+                        <Tag label="Loc off" />
+                      ) : null}
+                    </View>
+                    <Text style={[type.meta(11.5), { color: theme.muted }]}>
+                      {member.lastHeardAt
+                        ? `Heard ${formatAgo(member.lastHeardAt, now)}`
+                        : 'Not heard from yet'}
+                    </Text>
+                  </View>
+                  <View style={styles.distance}>
+                    <Text style={[type.display(15), { color: theme.text }]}>
+                      {ble ??
+                        (where
+                          ? formatDistance(where.distance).replace(' ', '')
+                          : '—')}
+                    </Text>
+                    <Text
+                      style={[type.label(9.5, 0.06), { color: theme.muted }]}
+                    >
+                      {ble
+                        ? 'Bluetooth'
+                        : where
+                        ? `${compassPoint(where.bearing)}${old ? ' · old' : ''}`
+                        : member.locPausedAt
+                        ? 'hidden'
+                        : 'no fix'}
+                    </Text>
+                  </View>
+                </Row>
+              );
+            })}
+          </Card>
         )}
-      </View>
 
-      <View style={styles.block}>
-        <SectionTitle>Your color here</SectionTitle>
+        <SectionTitle style={styles.section}>Your colour here</SectionTitle>
         <ColorPicker
           colors={MEMBER_COLORS}
           value={group.myColor}
@@ -240,55 +287,88 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
             scheduleAnnounce(groupId);
           }}
         />
-      </View>
 
-      <View style={[styles.row, styles.block]}>
-        {group.isAdmin ? (
+        <View style={styles.actions}>
+          {group.isAdmin ? (
+            <Button
+              label="Add by code"
+              icon="scan"
+              variant="secondary"
+              loading={busy === 'scan'}
+              disabled={!meshRunning}
+              onPress={addByScan}
+              style={styles.flex}
+            />
+          ) : null}
           <Button
-            label="Add by their code"
+            label="Ping all"
+            icon="bell"
             variant="secondary"
-            compact
-            loading={busy === 'scan'}
-            disabled={!meshRunning}
-            onPress={addByScan}
-            style={[styles.flex, styles.right]}
+            loading={busy === 'pingall'}
+            disabled={!meshRunning || members.length === 0}
+            onPress={() => run('pingall', () => sendPing(groupId))}
+            style={styles.flex}
           />
-        ) : null}
+        </View>
         <Button
-          label="Ping everyone"
-          variant="secondary"
-          compact
-          loading={busy === 'pingall'}
-          disabled={!meshRunning || members.length === 0}
-          onPress={() => run('pingall', () => sendPing(groupId))}
-          style={styles.flex}
+          label="Leave crew"
+          variant="ghostDanger"
+          onPress={confirmLeave}
+          style={styles.leave}
         />
-      </View>
-      <Button
-        label="Leave group"
-        variant="ghost"
-        onPress={confirmLeave}
-        style={styles.top}
-      />
-    </ScrollView>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Tag({
+  label,
+  color,
+  fg,
+}: {
+  label: string;
+  color?: string;
+  fg?: string;
+}) {
+  const theme = useTheme();
+  return (
+    <View
+      style={[
+        styles.tag,
+        { borderColor: theme.ink, backgroundColor: color ?? 'transparent' },
+      ]}
+    >
+      <Text style={[type.label(9, 0.08), { color: fg ?? theme.text }]}>
+        {label}
+      </Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0 },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
-  content: { padding: 20, paddingBottom: 40 },
-  flex: { flex: 1 },
-  gap: { marginLeft: 10 },
-  right: { marginRight: 10 },
-  top: { marginTop: 14 },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  block: { marginTop: 16 },
-  title: { fontSize: 16, fontWeight: '800' },
-  sub: { marginTop: 2, fontSize: 13, fontWeight: '500', lineHeight: 18 },
-  member: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  content: { paddingHorizontal: 18, paddingTop: 4 },
+  section: { marginTop: 22 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  request: { marginBottom: 10, gap: 12 },
+  requestActions: { flexDirection: 'row', gap: 9 },
+  people: { paddingVertical: 2 },
+  quiet: { opacity: 0.55 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  distance: { alignItems: 'flex-end' },
+  tag: {
+    borderWidth: 1.5,
+    borderRadius: 5,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+  },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 26 },
+  leave: { marginTop: 10 },
+  onPinkSoft: { color: palette.ink, opacity: 0.75 },
 });

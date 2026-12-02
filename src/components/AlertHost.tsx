@@ -6,7 +6,9 @@ import { navigationRef } from '../navigation/types';
 import { useGroups } from '../state/groups';
 import { directConv } from '../state/messages';
 import { useRuntime, type Alert } from '../state/runtime';
-import { useTheme } from '../theme';
+import { hardShadow, palette, type, useTheme } from '../theme';
+import { Icon } from './Icon';
+import { BORDER } from './ui';
 
 const INFO_TIMEOUT_MS = 6000;
 
@@ -25,6 +27,9 @@ function Banner({ alert }: { alert: Alert }) {
   const insets = useSafeAreaInsets();
   const dismiss = useRuntime(s => s.dismissAlert);
   const danger = alert.tone === 'danger';
+  const beacon = alert.key?.startsWith('beacon:') ?? false;
+  const bg = danger ? palette.red : beacon ? palette.pink : theme.surface;
+  const fg = danger ? '#FFFFFF' : beacon ? palette.ink : theme.text;
 
   useEffect(() => {
     if (danger) {
@@ -60,28 +65,27 @@ function Banner({ alert }: { alert: Alert }) {
         onPress={open}
         style={[
           styles.banner,
-          {
-            backgroundColor: danger ? theme.danger : theme.surface,
-            borderColor: danger ? theme.danger : theme.border,
-          },
+          { backgroundColor: bg, borderColor: palette.ink },
+          hardShadow(palette.ink, 4),
         ]}
       >
+        {beacon || danger ? (
+          <View style={styles.badge}>
+            <Icon
+              name={beacon ? 'beacon' : 'bell'}
+              size={18}
+              color={beacon ? palette.pink : palette.red}
+            />
+          </View>
+        ) : null}
         <View style={styles.textBox}>
-          <Text
-            style={[
-              styles.title,
-              danger ? styles.onDanger : { color: theme.text },
-            ]}
-          >
+          <Text style={[type.label(13, 0.02), { color: fg }]}>
             {alert.title}
           </Text>
           {alert.body ? (
             <Text
               numberOfLines={2}
-              style={[
-                styles.body,
-                danger ? styles.onDanger : { color: theme.muted },
-              ]}
+              style={[type.meta(12), styles.body, { color: fg }]}
             >
               {alert.body}
             </Text>
@@ -93,14 +97,7 @@ function Banner({ alert }: { alert: Alert }) {
           hitSlop={12}
           onPress={() => dismiss(alert.id)}
         >
-          <Text
-            style={[
-              styles.close,
-              danger ? styles.onDanger : { color: theme.muted },
-            ]}
-          >
-            ✕
-          </Text>
+          <Icon name="close" size={18} color={fg} />
         </Pressable>
       </Pressable>
     </View>
@@ -108,40 +105,28 @@ function Banner({ alert }: { alert: Alert }) {
 }
 
 const styles = StyleSheet.create({
-  onDanger: { color: '#FFFFFF' },
   wrap: {
     position: 'absolute',
-    left: 12,
-    right: 12,
+    left: 14,
+    right: 14,
   },
   banner: {
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderWidth: BORDER,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
     flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: '#000000',
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 12,
+    gap: 11,
   },
-  textBox: {
-    flex: 1,
-    marginRight: 12,
+  badge: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: palette.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  title: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  body: {
-    marginTop: 2,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  close: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
+  textBox: { flex: 1 },
+  body: { marginTop: 2, opacity: 0.85 },
 });

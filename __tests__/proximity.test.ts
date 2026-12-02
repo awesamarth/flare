@@ -1,3 +1,4 @@
+import { MEMBER_COLORS, migrateColor } from '../src/theme';
 import { describeOffset } from '../src/lib/geo';
 import { formatRange, rssiToRange, RssiSmoother } from '../src/lib/proximity';
 
@@ -43,5 +44,27 @@ describe('describeOffset', () => {
     expect(describeOffset(8, 0, 12)).toBe('you are here');
     expect(describeOffset(50, 270, 69)).toBe('within 70 m');
     expect(describeOffset(120, 45, 20)).toBe('120 m NE');
+  });
+});
+
+describe('migrateColor', () => {
+  it('maps every old colour to a distinct new palette colour', () => {
+    const old = [
+      '#00D084',
+      '#4C8DFF',
+      '#FF4FA3',
+      '#FFD447',
+      '#A970FF',
+      '#00C2D1',
+      '#FF5C5C',
+      '#8BD346',
+      '#FF9F1C',
+      '#C9A27E',
+    ];
+    const mapped = old.map(migrateColor);
+    expect(new Set(mapped).size).toBe(old.length);
+    mapped.forEach(c => expect(MEMBER_COLORS).toContain(c));
+    expect(migrateColor('#ff4fa3')).toBe('#FF5CB8');
+    expect(migrateColor('#123456')).toBe('#123456');
   });
 });

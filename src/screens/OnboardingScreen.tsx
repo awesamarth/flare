@@ -5,15 +5,23 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, Button, ColorPicker } from '../components/ui';
+import {
+  Avatar,
+  Button,
+  Card,
+  ColorPicker,
+  Field,
+  SectionTitle,
+  Sticker,
+  TopBar,
+} from '../components/ui';
 import { keyboardBehavior } from '../lib/keyboard';
 import type { ScreenProps } from '../navigation/types';
 import { useProfile } from '../state/profile';
-import { MEMBER_COLORS, useTheme } from '../theme';
+import { MEMBER_COLORS, type, useTheme } from '../theme';
 
 const MAX_NAME = 24;
 
@@ -47,60 +55,69 @@ export function OnboardingScreen({
       style={[styles.flex, { backgroundColor: theme.background }]}
       behavior={keyboardBehavior}
     >
+      {editing ? (
+        <TopBar title="Your profile" onBack={() => navigation.goBack()} />
+      ) : null}
       <ScrollView
         keyboardShouldPersistTaps="always"
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 },
+          editing ? styles.editTop : { paddingTop: insets.top + 28 },
+          { paddingBottom: insets.bottom + 24 },
         ]}
       >
         {!editing ? (
           <>
-            <Text style={[styles.brand, { color: theme.primary }]}>FLARE</Text>
-            <Text style={[styles.title, { color: theme.text }]}>
-              Find your people, even with no signal.
+            <Sticker label="Flare" />
+            <Text
+              style={[type.display(40), styles.title, { color: theme.text }]}
+            >
+              Find your crew. No signal needed.
             </Text>
-            <Text style={[styles.lead, { color: theme.muted }]}>
-              Flare talks phone to phone over Bluetooth, so chat and locations
-              keep working in crowds and places without internet.
+            <Text style={[type.body(15), styles.lead, { color: theme.muted }]}>
+              Flare talks phone to phone over Bluetooth, so chat, pings and the
+              radar keep working in crowds and places with no internet.
             </Text>
           </>
         ) : null}
 
-        <View style={styles.preview}>
-          <Avatar name={trimmed || '?'} color={color} size={72} />
-        </View>
+        <Card style={styles.preview}>
+          <Avatar name={trimmed || '?'} color={color} size={52} />
+          <View style={styles.flex}>
+            <Text
+              numberOfLines={1}
+              style={[type.display(22), { color: theme.text }]}
+            >
+              {trimmed || 'Your name'}
+            </Text>
+            <Text style={[type.meta(12), { color: theme.muted }]}>
+              How you show up on everyone's radar
+            </Text>
+          </View>
+        </Card>
 
-        <Text style={[styles.label, { color: theme.muted }]}>Your name</Text>
-        <TextInput
+        <SectionTitle style={styles.label}>Your name</SectionTitle>
+        <Field
           value={name}
           onChangeText={setName}
           placeholder="What friends call you"
-          placeholderTextColor={theme.faint}
           maxLength={MAX_NAME}
           autoCapitalize="words"
           autoCorrect={false}
           returnKeyType="done"
           onSubmitEditing={save}
-          style={[
-            styles.input,
-            {
-              color: theme.text,
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
-          ]}
+          style={styles.input}
         />
 
-        <Text style={[styles.label, { color: theme.muted }]}>Your color</Text>
+        <SectionTitle style={styles.label}>Your colour</SectionTitle>
         <ColorPicker colors={MEMBER_COLORS} value={color} onChange={setColor} />
-        <Text style={[styles.hint, { color: theme.faint }]}>
-          If someone in a group already has this color, you'll get the next free
-          one there.
+        <Text style={[type.meta(12), styles.hint, { color: theme.muted }]}>
+          If someone in a crew already has it, you get the next free one there.
         </Text>
 
         <Button
-          label={editing ? 'Save' : 'Get started'}
+          label={editing ? 'Save' : "Let's go"}
+          size="lg"
           onPress={save}
           disabled={trimmed.length === 0}
           style={styles.cta}
@@ -111,54 +128,19 @@ export function OnboardingScreen({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: {
-    paddingHorizontal: 24,
-  },
-  brand: {
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-  title: {
-    marginTop: 12,
-    fontSize: 30,
-    lineHeight: 36,
-    fontWeight: '800',
-  },
-  lead: {
-    marginTop: 12,
-    fontSize: 16,
-    lineHeight: 23,
-    fontWeight: '500',
-  },
+  flex: { flex: 1, minWidth: 0 },
+  content: { paddingHorizontal: 18 },
+  title: { marginTop: 16 },
+  lead: { marginTop: 12 },
   preview: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 28,
+    gap: 14,
+    marginTop: 26,
   },
-  label: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginBottom: 10,
-    marginTop: 8,
-  },
-  input: {
-    height: 52,
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    fontSize: 17,
-    fontWeight: '600',
-    marginBottom: 20,
-  },
-  hint: {
-    marginTop: 12,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  cta: {
-    marginTop: 32,
-  },
+  label: { marginTop: 24 },
+  input: { height: 52, fontSize: 17 },
+  hint: { marginTop: 12 },
+  cta: { marginTop: 30 },
+  editTop: { paddingTop: 8 },
 });

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Page colour while the app starts, so there's no white flash. -->
+    <color name="flare_background">#F2ECDF</color>
+</resources>

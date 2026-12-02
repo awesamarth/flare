@@ -1,3 +1,4 @@
+import { MEMBER_COLORS, migrateColor } from '../theme';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persistStorage } from '../lib/storage';
@@ -166,7 +167,7 @@ export const useGroups = create<GroupsState>()(
             : {
                 name: 'Group',
                 isAdmin: false,
-                myColor: '#00D084',
+                myColor: MEMBER_COLORS[0],
                 createdAt: Date.now(),
                 members: {},
                 joinRequests: {},
@@ -295,7 +296,26 @@ export const useGroups = create<GroupsState>()(
           return { pendingJoins: omitKey(state.pendingJoins, groupId) };
         }),
     }),
-    { name: 'groups', storage: persistStorage },
+    {
+      name: 'groups',
+      storage: persistStorage,
+      version: 1,
+      // v1: redesign palette.
+      migrate: (persisted, version) => {
+        const state = persisted as GroupsState;
+        if (version < 1 && state?.groups) {
+          for (const group of Object.values(state.groups)) {
+            group.myColor = migrateColor(group.myColor);
+            for (const member of Object.values(group.members)) {
+              if (member.color) {
+                member.color = migrateColor(member.color);
+              }
+            }
+          }
+        }
+        return state;
+      },
+    },
   ),
 );
 

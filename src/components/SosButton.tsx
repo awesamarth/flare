@@ -1,26 +1,30 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text } from 'react-native';
+import { Alert, Animated, Easing, StyleSheet, View } from 'react-native';
 import { sendSos } from '../services/mesh';
-import { useTheme } from '../theme';
-import { Button } from './ui';
+import { palette, useTheme } from '../theme';
+import { Chip, ChipText } from './ui';
 
 const HOLD_MS = 1200;
 
-/** Hold to raise an SOS (so it can't fire from a pocket tap); tap to cancel. */
+/**
+ * Header chip. Hold to raise an SOS (so a pocket tap can't fire it); the chip
+ * fills while held. Once raised it turns ink with a red edge; tap to cancel.
+ */
 export function SosButton({
   groupId,
   active,
   disabled,
-  compact,
 }: {
   groupId: string;
   active: boolean;
   disabled: boolean;
-  /** Small pill for the Home header. */
+  /** @deprecated the header chip is the only form now. */
   compact?: boolean;
 }) {
   const theme = useTheme();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fill = useRef(new Animated.Value(0)).current;
+  const [holding, setHolding] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const send = async (on: boolean) => {
@@ -39,24 +43,44 @@ export function SosButton({
 
   if (active) {
     return (
-      <Button
-        label="Cancel SOS"
-        variant="danger"
-        loading={busy}
-        onPress={() => send(false)}
-        style={compact ? styles.compact : styles.button}
-        compact={compact}
-      />
+      <Chip
+        accessibilityLabel="SOS is on. Tap to cancel"
+        disabled={busy}
+        onPress={() =>
+          Alert.alert('Cancel your SOS?', 'Your crew will see you are OK.', [
+            { text: 'Keep it on', style: 'cancel' },
+            { text: "I'm OK", onPress: () => send(false) },
+          ])
+        }
+        background={palette.ink}
+        borderColor={palette.red}
+        shadowColor={palette.red}
+      >
+        <View style={[styles.ring, { borderColor: palette.red }]} />
+        <ChipText color={palette.red}>SOS on</ChipText>
+      </Chip>
     );
   }
 
   const start = () => {
+    setHolding(true);
+    fill.setValue(0);
+    Animated.timing(fill, {
+      toValue: 1,
+      duration: HOLD_MS,
+      easing: Easing.linear,
+      useNativeDriver: false,
+    }).start();
     timer.current = setTimeout(() => {
       timer.current = null;
+      setHolding(false);
       send(true);
     }, HOLD_MS);
   };
   const end = () => {
+    setHolding(false);
+    fill.stopAnimation();
+    fill.setValue(0);
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -64,50 +88,51 @@ export function SosButton({
   };
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Chip
       accessibilityLabel="Hold to send SOS"
       disabled={disabled || busy}
       onPressIn={start}
       onPressOut={end}
-      style={({ pressed }) => [
-        compact ? styles.compact : styles.button,
-        styles.hold,
-        compact && styles.holdCompact,
-        {
-          borderColor: theme.danger,
-          backgroundColor: pressed ? theme.danger : theme.dangerSoft,
-        },
-        disabled && styles.disabled,
-      ]}
+      pressed={holding}
+      background={palette.red}
+      borderColor={theme.ink}
     >
-      {({ pressed }) => (
-        <Text
+      <View pointerEvents="none" style={styles.clip}>
+        <Animated.View
           style={[
-            styles.label,
-            pressed ? styles.onDanger : { color: theme.danger },
+            styles.fill,
+            {
+              width: fill.interpolate({
+                inputRange: [0, 1],
+                outputRange: ['0%', '100%'],
+              }),
+            },
           ]}
-        >
-          {pressed ? 'Hold…' : 'SOS'}
-        </Text>
-      )}
-    </Pressable>
+        />
+      </View>
+      <View style={[styles.ring, styles.white]} />
+      <ChipText color="#FFFFFF">{holding ? 'Hold' : 'SOS'}</ChipText>
+    </Chip>
   );
 }
 
 const styles = StyleSheet.create({
-  onDanger: { color: '#FFFFFF' },
-  disabled: { opacity: 0.5 },
-  button: { minWidth: 88 },
-  hold: {
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
+  clip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 9,
+    overflow: 'hidden',
   },
-  label: { fontSize: 15, fontWeight: '900' },
-  compact: { minWidth: 0 },
-  holdCompact: { height: 36, borderRadius: 18, paddingHorizontal: 12 },
+  fill: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(20,20,20,0.35)',
+  },
+  ring: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  white: { borderColor: '#FFFFFF' },
 });

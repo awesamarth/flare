@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persistStorage } from '../lib/storage';
-import { MEMBER_COLORS } from '../theme';
+import { MEMBER_COLORS, migrateColor } from '../theme';
 
 type ProfileState = {
   name: string | null;
@@ -35,6 +35,18 @@ export const useProfile = create<ProfileState>()(
       shareLocation: true,
       setShareLocation: on => set({ shareLocation: on }),
     }),
-    { name: 'profile', storage: persistStorage },
+    {
+      name: 'profile',
+      storage: persistStorage,
+      version: 1,
+      // v1: redesign palette.
+      migrate: (persisted, version) => {
+        const state = persisted as ProfileState;
+        if (version < 1 && state?.color) {
+          state.color = migrateColor(state.color);
+        }
+        return state;
+      },
+    },
   ),
 );

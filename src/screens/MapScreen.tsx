@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -25,7 +19,7 @@ import {
 } from '@maplibre/maplibre-react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button } from '../components/ui';
+import { BORDER, Button, IconButton, TopBar } from '../components/ui';
 import { formatAgo, shortAddress } from '../lib/time';
 import { STALE_MS } from '../lib/useGroupRadar';
 import { useNow } from '../lib/useNow';
@@ -48,7 +42,7 @@ import {
 import { useGroups, type LngLatQuad } from '../state/groups';
 import { useProfile } from '../state/profile';
 import { useRuntime } from '../state/runtime';
-import { textOn, useTheme } from '../theme';
+import { fonts, hardShadow, palette, textOn, type, useTheme } from '../theme';
 
 const SAVE_RADIUS_M = 2000;
 const OVERLAY_OPACITY = 0.85;
@@ -79,10 +73,6 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
 
   const [areas, setAreas] = useState<SavedArea[]>([]);
   const [progress, setProgress] = useState<number | null>(null);
-
-  useLayoutEffect(() => {
-    navigation.setOptions({ title: group?.name ?? 'Map' });
-  }, [navigation, group]);
 
   const refreshAreas = useCallback(() => {
     listSavedAreas()
@@ -271,7 +261,19 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
-      <View style={styles.flex} onLayout={e => setMapBox(e.nativeEvent.layout)}>
+      <TopBar
+        title={group?.name ?? 'Map'}
+        subtitle={
+          calibrating
+            ? 'Lining up the event map'
+            : 'Map · works offline once saved'
+        }
+        onBack={() => navigation.goBack()}
+      />
+      <View
+        style={[styles.flex, styles.mapFrame, { borderColor: theme.ink }]}
+        onLayout={e => setMapBox(e.nativeEvent.layout)}
+      >
         <Map
           ref={mapRef}
           style={styles.flex}
@@ -310,12 +312,8 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                 }
                 style={styles.markerWrap}
               >
-                <View
-                  style={[styles.diamond, { backgroundColor: theme.primary }]}
-                />
-                <Text style={[styles.markerLabel, styles.meetLabel]}>
-                  {meet.label}
-                </Text>
+                <View style={styles.diamond} />
+                <Text style={styles.markerLabel}>{meet.label}</Text>
               </Pressable>
             </Marker>
           ) : null}
@@ -341,10 +339,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                     style={[
                       styles.dot,
                       { backgroundColor: m.color ?? theme.faint },
-                      m.sos?.active && [
-                        styles.dotSos,
-                        { borderColor: theme.danger },
-                      ],
+                      m.sos?.active && styles.dotSos,
                     ]}
                   >
                     <Text
@@ -371,7 +366,9 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
               lngLat={[position.lon, position.lat]}
               anchor="center"
             >
-              <View style={[styles.me, { backgroundColor: theme.primary }]} />
+              <View style={styles.me}>
+                <View style={styles.meDot} />
+              </View>
             </Marker>
           ) : null}
         </Map>
@@ -388,9 +385,10 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
       </View>
 
       {position && !calibrating ? (
-        <Pressable
-          accessibilityRole="button"
+        <IconButton
+          icon="location"
           accessibilityLabel="Center on me"
+          size={46}
           onPress={() =>
             cameraRef.current?.easeTo({
               center: [position.lon, position.lat],
@@ -398,13 +396,8 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
               duration: 400,
             })
           }
-          style={[
-            styles.recenter,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <Text style={[styles.recenterText, { color: theme.primary }]}>◎</Text>
-        </Pressable>
+          style={[styles.recenter, { top: insets.top + 84 }]}
+        />
       ) : null}
 
       <View
@@ -412,7 +405,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
           styles.panel,
           {
             backgroundColor: theme.surface,
-            borderColor: theme.border,
+            borderColor: theme.ink,
             paddingBottom: insets.bottom + 14,
           },
         ]}
@@ -449,7 +442,11 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
             {groupId ? (
               <View style={[styles.eventRow, { borderColor: theme.border }]}>
                 <Text
-                  style={[styles.areaText, styles.flex, { color: theme.text }]}
+                  style={[
+                    type.label(11.5, 0.03),
+                    styles.flex,
+                    { color: theme.text },
+                  ]}
                   numberOfLines={2}
                 >
                   {eventMap
@@ -466,7 +463,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                     onPress={() => setShowEventMap(v => !v)}
                     hitSlop={8}
                   >
-                    <Text style={[styles.link, { color: theme.primary }]}>
+                    <Text style={[styles.link, { color: theme.link }]}>
                       {showEventMap ? 'Hide' : 'Show'}
                     </Text>
                   </Pressable>
@@ -489,7 +486,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                     onPress={pickEventMap}
                     hitSlop={8}
                   >
-                    <Text style={[styles.link, { color: theme.primary }]}>
+                    <Text style={[styles.link, { color: theme.link }]}>
                       Add
                     </Text>
                   </Pressable>
@@ -511,13 +508,18 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                   } km around you. Do this on Wi-Fi before the event.`}
             </Text>
             {progress !== null ? (
-              <View style={[styles.bar, { backgroundColor: theme.surfaceAlt }]}>
+              <View
+                style={[
+                  styles.bar,
+                  { backgroundColor: theme.surfaceAlt, borderColor: theme.ink },
+                ]}
+              >
                 <View
                   style={[
                     styles.barFill,
                     {
                       width: `${Math.round(progress)}%`,
-                      backgroundColor: theme.primary,
+                      backgroundColor: palette.lime,
                     },
                   ]}
                 />
@@ -545,7 +547,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                 onLongPress={() => confirmDelete(area)}
                 style={[styles.area, { borderColor: theme.border }]}
               >
-                <Text style={[styles.areaText, { color: theme.text }]}>
+                <Text style={[type.label(11.5, 0.03), { color: theme.text }]}>
                   {area.name}
                 </Text>
                 <Text style={[styles.areaMeta, { color: theme.faint }]}>
@@ -566,80 +568,86 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  mapFrame: { borderTopWidth: BORDER, borderBottomWidth: BORDER },
   markerWrap: { alignItems: 'center' },
   stale: { opacity: 0.45 },
   dot: {
     width: 30,
     height: 30,
     borderRadius: 15,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
+    borderWidth: BORDER,
+    borderColor: palette.ink,
     alignItems: 'center',
     justifyContent: 'center',
+    ...hardShadow(palette.ink, 2),
   },
-  dotText: { fontSize: 13, fontWeight: '900' },
+  dotText: { fontFamily: fonts.display, fontSize: 13 },
   markerLabel: {
-    marginTop: 2,
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#101318',
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    marginTop: 4,
+    fontFamily: fonts.heavy,
+    fontSize: 10.5,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    color: palette.ink,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: palette.ink,
     paddingHorizontal: 5,
-    borderRadius: 6,
+    paddingVertical: 1,
+    borderRadius: 5,
     overflow: 'hidden',
   },
-  meetLabel: { color: '#B3400B' },
-  dotSos: { borderWidth: 4 },
+  dotSos: { borderWidth: 4, borderColor: palette.red },
   diamond: {
-    width: 22,
-    height: 22,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
+    width: 20,
+    height: 20,
+    borderWidth: BORDER,
+    borderColor: palette.ink,
+    backgroundColor: palette.lime,
     transform: [{ rotate: '45deg' }],
   },
   me: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-  },
-  recenter: {
-    position: 'absolute',
-    right: 16,
-    top: 16,
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: palette.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  recenterText: { fontSize: 22, fontWeight: '900' },
-  panel: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    paddingHorizontal: 20,
-    paddingTop: 16,
+  meDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: palette.lime,
   },
-  panelTitle: { fontSize: 16, fontWeight: '800' },
-  panelBody: { marginTop: 4, fontSize: 13, lineHeight: 18 },
-  bar: { marginTop: 14, height: 10, borderRadius: 5, overflow: 'hidden' },
+  recenter: { position: 'absolute', right: 16 },
+  panel: {
+    borderTopWidth: 0,
+    paddingHorizontal: 18,
+    paddingTop: 14,
+  },
+  panelTitle: { ...type.label(13, 0.02) },
+  panelBody: { ...type.body(12.5), marginTop: 4 },
+  bar: {
+    marginTop: 14,
+    height: 14,
+    borderRadius: 5,
+    borderWidth: BORDER,
+    overflow: 'hidden',
+  },
   barFill: { height: '100%' },
   saveButton: { marginTop: 12, alignSelf: 'flex-start' },
   area: {
     marginTop: 10,
     paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1.5,
   },
-  areaText: { fontSize: 14, fontWeight: '700' },
-  areaMeta: { fontSize: 12, marginTop: 2 },
+  areaMeta: { ...type.meta(11.5), marginTop: 2 },
   calibrationImage: {
     position: 'absolute',
     opacity: 0.6,
-    borderWidth: 2,
-    borderColor: '#FF6A1A',
+    borderWidth: BORDER,
+    borderColor: palette.pink,
   },
   row: { flexDirection: 'row', marginTop: 12 },
   gap: { marginLeft: 10 },
@@ -649,7 +657,7 @@ const styles = StyleSheet.create({
     gap: 14,
     paddingBottom: 12,
     marginBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1.5,
   },
-  link: { fontSize: 14, fontWeight: '800' },
+  link: { ...type.label(12, 0.05) },
 });

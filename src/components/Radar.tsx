@@ -1,8 +1,8 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { formatDistance } from '../lib/geo';
-import { textOn, useTheme } from '../theme';
+import { fonts, palette, textOn, useTheme } from '../theme';
 
 export type RadarMember = {
   address: string;
@@ -15,13 +15,16 @@ export type RadarMember = {
   /** Their reported accuracy in meters (plus ours). */
   accuracy: number;
   stale: boolean;
+  /** "4M AGO" when stale. */
+  ageLabel?: string;
   sos: boolean;
 };
 
 const RANGES = [
   25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000, 100_000,
 ];
-const MARKER_R = 14;
+const MARKER_R = 13;
+const SHADOW = 4;
 
 type Props = {
   size: number;
@@ -30,13 +33,54 @@ type Props = {
   heading?: number;
   selected?: string;
   onSelect: (address: string) => void;
-  /** The group's meeting point, relative to us. */
+  /** The crew's meeting point, relative to us. */
   meet?: { distance: number; bearing: number };
   onSelectMeet?: () => void;
   /** Someone's live beacon (a call to gather), relative to us. */
   beacon?: { distance: number; bearing: number; name: string };
   onSelectBeacon?: () => void;
 };
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+/** Two rings that keep growing out of the beacon spot. */
+function Pulse({ x, y }: { x: number; y: number }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(t, {
+        toValue: 1,
+        duration: 2400,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: false,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [t]);
+  return (
+    <>
+      {[0, 0.5].map(offset => {
+        const phase = Animated.modulo(Animated.add(t, offset), 1);
+        return (
+          <AnimatedCircle
+            key={offset}
+            cx={x}
+            cy={y}
+            r={phase.interpolate({ inputRange: [0, 1], outputRange: [8, 34] })}
+            fill="none"
+            stroke={palette.pink}
+            strokeWidth={2.5}
+            opacity={phase.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.9, 0],
+            })}
+          />
+        );
+      })}
+    </>
+  );
+}
 
 export function Radar({
   size,
@@ -50,8 +94,10 @@ export function Radar({
   onSelectBeacon,
 }: Props) {
   const theme = useTheme();
-  const center = size / 2;
-  const radius = center - MARKER_R - 10;
+  // Room for the north tab above and the hard shadow below-right.
+  const center = size / 2 - SHADOW / 2;
+  const disc = size / 2 - 14;
+  const radius = disc - MARKER_R - 10;
   const rotation = heading ?? 0;
 
   const range = useMemo(() => {
@@ -65,118 +111,106 @@ export function Radar({
   // Square-root scale: keeps close friends from collapsing into the center.
   const toPx = (meters: number) =>
     radius * Math.sqrt(Math.min(1, Math.max(0, meters) / range));
+  const at = (bearing: number, meters: number) => {
+    const r = toPx(meters);
+    const angle = ((bearing - rotation - 90) * Math.PI) / 180;
+    return { x: center + Math.cos(angle) * r, y: center + Math.sin(angle) * r };
+  };
 
   const placed = members.map(member => {
-    const r = toPx(member.distance);
-    const angle = ((member.bearing - rotation - 90) * Math.PI) / 180;
+    const p = at(member.bearing, member.distance);
     const halo = Math.min(
       radius,
       (toPx(member.distance + member.accuracy) -
         toPx(member.distance - member.accuracy)) /
         2,
     );
-    return {
-      member,
-      x: center + Math.cos(angle) * r,
-      y: center + Math.sin(angle) * r,
-      halo,
-    };
+    return { member, ...p, halo };
   });
+  const meetPos = meet ? at(meet.bearing, meet.distance) : undefined;
+  const beaconPos = beacon ? at(beacon.bearing, beacon.distance) : undefined;
 
-  const meetPos = meet
-    ? (() => {
-        const r = toPx(meet.distance);
-        const angle = ((meet.bearing - rotation - 90) * Math.PI) / 180;
-        return {
-          x: center + Math.cos(angle) * r,
-          y: center + Math.sin(angle) * r,
-        };
-      })()
-    : undefined;
-
-  const beaconPos = beacon
-    ? (() => {
-        const r = toPx(beacon.distance);
-        const angle = ((beacon.bearing - rotation - 90) * Math.PI) / 180;
-        return {
-          x: center + Math.cos(angle) * r,
-          y: center + Math.sin(angle) * r,
-        };
-      })()
-    : undefined;
+  // Skip the MEET label where it would sit on top of you or a friend's name.
+  const meetLabelFree =
+    !!meetPos &&
+    Math.hypot(meetPos.x - center, meetPos.y - center) > 26 &&
+    placed.every(p => Math.hypot(p.x - meetPos.x, p.y - meetPos.y) > 30);
 
   const northAngle = ((-rotation - 90) * Math.PI) / 180;
   const north = {
-    x: center + Math.cos(northAngle) * (radius + 2),
-    y: center + Math.sin(northAngle) * (radius + 2),
+    x: center + Math.cos(northAngle) * disc,
+    y: center + Math.sin(northAngle) * disc,
   };
 
-  const rings = [0.25, 0.5, 1].map(f => ({
-    meters: range * f,
-    r: toPx(range * f),
-  }));
+  const inner = range / 5;
+  const label = theme.faint;
 
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
         <Circle
-          cx={center}
-          cy={center}
-          r={radius + MARKER_R}
-          fill={theme.surface}
-          stroke={theme.border}
-          strokeWidth={1}
+          cx={center + SHADOW}
+          cy={center + SHADOW}
+          r={disc}
+          fill={theme.ink}
         />
         <Circle
           cx={center}
           cy={center}
-          r={radius * 0.32}
-          fill={theme.primary}
-          opacity={0.06}
+          r={disc}
+          fill={theme.surface}
+          stroke={theme.ink}
+          strokeWidth={2}
         />
-        {rings.map(ring => (
-          <G key={ring.meters}>
-            <Circle
-              cx={center}
-              cy={center}
-              r={ring.r}
-              stroke={theme.ring}
-              strokeWidth={1}
-              fill="none"
-            />
-            <SvgText
-              x={center + ring.r * 0.707 + 4}
-              y={center - ring.r * 0.707 - 4}
-              fill={theme.faint}
-              fontSize={10}
-              fontWeight="700"
-            >
-              {formatDistance(ring.meters)}
-            </SvgText>
-          </G>
+        {[inner, range].map(m => (
+          <Circle
+            key={m}
+            cx={center}
+            cy={center}
+            r={toPx(m)}
+            stroke={theme.ring}
+            strokeWidth={1.5}
+            fill="none"
+          />
         ))}
-        <Line
-          x1={center}
-          y1={center - radius}
-          x2={center}
-          y2={center + radius}
-          stroke={theme.ring}
-        />
-        <Line
-          x1={center - radius}
-          y1={center}
-          x2={center + radius}
-          y2={center}
-          stroke={theme.ring}
-        />
+        <SvgText
+          x={center + toPx(range) * 0.66}
+          y={center + toPx(range) * 0.66 + 3}
+          fill={label}
+          fontSize={9}
+          fontFamily={fonts.heavy}
+          letterSpacing={0.5}
+          textAnchor="middle"
+        >
+          {formatDistance(range).toUpperCase()}
+        </SvgText>
+        <SvgText
+          x={center + toPx(inner) * 0.72 + 4}
+          y={center - toPx(inner) * 0.72}
+          fill={label}
+          fontSize={9}
+          fontFamily={fonts.heavy}
+        >
+          {formatDistance(inner).replace(' m', '').toUpperCase()}
+        </SvgText>
 
-        <Circle cx={north.x} cy={north.y} r={11} fill={theme.background} />
+        {/* North tab on the rim, always upright. */}
+        <Rect
+          x={north.x - 11}
+          y={north.y - 10}
+          width={22}
+          height={20}
+          rx={3}
+          fill={palette.lime}
+          stroke={theme.ink}
+          strokeWidth={2}
+        />
         <SvgText
           x={north.x}
           y={north.y + 4.5}
-          fill={theme.primary}
-          fontSize={13}
-          fontWeight="900"
+          fill={palette.ink}
+          fontSize={12}
+          fontFamily={fonts.display}
           textAnchor="middle"
         >
           N
@@ -184,145 +218,143 @@ export function Radar({
 
         {meetPos ? (
           <G>
-            <Path
-              d={`M ${meetPos.x} ${meetPos.y - 13} L ${meetPos.x + 13} ${
-                meetPos.y
-              } L ${meetPos.x} ${meetPos.y + 13} L ${meetPos.x - 13} ${
-                meetPos.y
-              } Z`}
-              fill={theme.primary}
-              stroke={theme.surface}
-              strokeWidth={3}
+            <Rect
+              x={meetPos.x - 7}
+              y={meetPos.y - 7}
+              width={14}
+              height={14}
+              fill={palette.lime}
+              stroke={theme.ink}
+              strokeWidth={2}
+              transform={`rotate(45 ${meetPos.x} ${meetPos.y})`}
             />
-            <SvgText
-              x={meetPos.x}
-              y={meetPos.y + 27}
-              fill={theme.primary}
-              fontSize={10}
-              fontWeight="900"
-              letterSpacing={1}
-              textAnchor="middle"
-            >
-              MEET
-            </SvgText>
+            {meetLabelFree ? (
+              <SvgText
+                x={meetPos.x}
+                y={meetPos.y + 23}
+                fill={label}
+                fontSize={9}
+                fontFamily={fonts.heavy}
+                letterSpacing={0.8}
+                textAnchor="middle"
+              >
+                MEET
+              </SvgText>
+            ) : null}
           </G>
         ) : null}
 
         {beaconPos ? (
           <G>
+            <Pulse x={beaconPos.x} y={beaconPos.y} />
             <Circle
               cx={beaconPos.x}
               cy={beaconPos.y}
-              r={22}
-              fill="none"
-              stroke={theme.primary}
+              r={6}
+              fill={palette.pink}
+              stroke={theme.ink}
               strokeWidth={2}
-              opacity={0.45}
             />
-            <Circle
-              cx={beaconPos.x}
-              cy={beaconPos.y}
-              r={10}
-              fill={theme.primary}
-              stroke={theme.surface}
-              strokeWidth={3}
-            />
-            <SvgText
-              x={beaconPos.x}
-              y={beaconPos.y + 36}
-              fill={theme.primary}
-              fontSize={10}
-              fontWeight="900"
-              letterSpacing={1}
-              textAnchor="middle"
-            >
-              BEACON
-            </SvgText>
           </G>
         ) : null}
 
-        {placed.map(({ member, x, y, halo }) => (
-          <G key={member.address} opacity={member.stale ? 0.45 : 1}>
-            {halo > MARKER_R ? (
+        {placed.map(({ member, x, y, halo }) => {
+          const isSelected = member.address === selected;
+          return (
+            <G key={member.address} opacity={member.stale ? 0.42 : 1}>
+              {halo > MARKER_R + 4 ? (
+                <Circle
+                  cx={x}
+                  cy={y}
+                  r={halo}
+                  fill={member.color}
+                  opacity={0.1}
+                />
+              ) : null}
+              {member.sos ? (
+                <Circle
+                  cx={x}
+                  cy={y}
+                  r={MARKER_R + 6}
+                  stroke={palette.red}
+                  strokeWidth={3}
+                  fill="none"
+                />
+              ) : null}
+              {isSelected ? (
+                <Circle
+                  cx={x}
+                  cy={y}
+                  r={MARKER_R + 5}
+                  stroke={theme.ink}
+                  strokeWidth={2}
+                  fill="none"
+                />
+              ) : null}
               <Circle
                 cx={x}
                 cy={y}
-                r={halo}
+                r={MARKER_R}
                 fill={member.color}
-                opacity={0.12}
+                stroke={theme.ink}
+                strokeWidth={2}
               />
-            ) : null}
-            {member.sos ? (
-              <Circle
-                cx={x}
-                cy={y}
-                r={MARKER_R + 7}
-                stroke={theme.danger}
-                strokeWidth={3}
-                fill="none"
-              />
-            ) : null}
-            <Circle
-              cx={x}
-              cy={y}
-              r={MARKER_R}
-              fill={member.color}
-              stroke={member.address === selected ? theme.text : theme.surface}
-              strokeWidth={3}
-            />
-            <SvgText
-              x={x}
-              y={y + 5}
-              fill={textOn(member.color)}
-              fontSize={13}
-              fontWeight="900"
-              textAnchor="middle"
-            >
-              {member.name.slice(0, 1).toUpperCase()}
-            </SvgText>
-            {member.address === selected ? (
               <SvgText
                 x={x}
-                y={y + MARKER_R + 15}
-                fill={theme.text}
-                fontSize={12}
-                fontWeight="800"
+                y={y + 4.6}
+                fill={textOn(member.color)}
+                fontSize={12.5}
+                fontFamily={fonts.display}
                 textAnchor="middle"
               >
-                {member.name}
+                {member.name.slice(0, 1).toUpperCase()}
               </SvgText>
-            ) : null}
-          </G>
-        ))}
+              <SvgText
+                x={x}
+                y={y + MARKER_R + 14}
+                fill={theme.text}
+                fontSize={9.5}
+                fontFamily={fonts.heavy}
+                letterSpacing={0.6}
+                textAnchor="middle"
+              >
+                {member.name.toUpperCase()}
+              </SvgText>
+              {member.stale && member.ageLabel ? (
+                <SvgText
+                  x={x}
+                  y={y + MARKER_R + 25}
+                  fill={theme.text}
+                  fontSize={8.5}
+                  fontFamily={fonts.bold}
+                  letterSpacing={0.6}
+                  textAnchor="middle"
+                >
+                  {member.ageLabel}
+                </SvgText>
+              ) : null}
+            </G>
+          );
+        })}
 
+        <Circle
+          cx={center}
+          cy={center}
+          r={15}
+          fill={palette.ink}
+          stroke={theme.ink}
+          strokeWidth={2}
+        />
         {heading !== undefined ? (
           <Path
-            d={`M ${center} ${center - 18} L ${center + 12} ${
-              center + 13
-            } L ${center} ${center + 6} L ${center - 12} ${center + 13} Z`}
-            fill={theme.primary}
+            d={`M ${center} ${center - 8} L ${center + 6} ${
+              center + 6
+            } L ${center} ${center + 2.5} L ${center - 6} ${center + 6} Z`}
+            fill={palette.lime}
           />
         ) : (
-          <Circle
-            cx={center}
-            cy={center}
-            r={8}
-            fill={theme.primary}
-            stroke={theme.surface}
-            strokeWidth={3}
-          />
+          <Circle cx={center} cy={center} r={5} fill={palette.lime} />
         )}
-        <SvgText
-          x={center}
-          y={center + 34}
-          fill={theme.muted}
-          fontSize={10}
-          fontWeight="800"
-          letterSpacing={1.2}
-          textAnchor="middle"
-        >
-          YOU
-        </SvgText>
       </Svg>
 
       {meetPos && onSelectMeet ? (

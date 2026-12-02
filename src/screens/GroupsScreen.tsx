@@ -7,7 +7,19 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Avatar, Badge, Button, Card, SectionTitle } from '../components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon } from '../components/Icon';
+import {
+  Avatar,
+  BORDER,
+  Button,
+  Card,
+  Count,
+  Row,
+  SectionTitle,
+  TopBar,
+  pressedStyle,
+} from '../components/ui';
 import { shortAddress } from '../lib/time';
 import type { ScreenProps } from '../navigation/types';
 import { openCode } from '../services/codes';
@@ -16,7 +28,7 @@ import { useGroups } from '../state/groups';
 import { groupConv, useMessages, type ConversationId } from '../state/messages';
 import { useProfile } from '../state/profile';
 import { useRuntime } from '../state/runtime';
-import { useTheme } from '../theme';
+import { palette, type, useTheme } from '../theme';
 
 /** Switch groups, open direct chats, create/join, edit profile. */
 export function GroupsScreen({ navigation }: ScreenProps<'Groups'>) {
@@ -32,6 +44,7 @@ export function GroupsScreen({ navigation }: ScreenProps<'Groups'>) {
   const directPeers = useMessages(s => s.directPeers);
   const running = useRuntime(s => s.meshStatus === 'running');
   const [scanning, setScanning] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const groupList = Object.values(groups).sort(
     (a, b) => b.createdAt - a.createdAt,
@@ -69,172 +82,239 @@ export function GroupsScreen({ navigation }: ScreenProps<'Groups'>) {
   };
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-    >
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => navigation.navigate('Onboarding', { edit: true })}
+    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <TopBar
+        title="Crews"
+        subtitle="Switch crew, chats, your code"
+        onBack={() => navigation.goBack()}
+      />
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 28 },
+        ]}
       >
-        <Card style={styles.row}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Edit name and colour"
+          onPress={() => navigation.navigate('Onboarding', { edit: true })}
+          style={({ pressed }) => [
+            styles.me,
+            { backgroundColor: theme.surface, borderColor: theme.ink },
+            pressedStyle(pressed, theme.ink, 4),
+          ]}
+        >
           <Avatar name={profile.name ?? '?'} color={profile.color} size={44} />
-          <View style={[styles.flex, styles.gap]}>
-            <Text style={[styles.title, { color: theme.text }]}>
+          <View style={styles.flex}>
+            <Text style={[type.display(19), { color: theme.text }]}>
               {profile.name}
             </Text>
-            <Text style={[styles.sub, { color: theme.muted }]}>
-              Edit name and color
+            <Text style={[type.meta(12), { color: theme.muted }]}>
+              That's you · tap to edit
             </Text>
           </View>
-        </Card>
-      </Pressable>
+          <Icon name="edit" size={18} color={theme.muted} />
+        </Pressable>
 
-      <View style={[styles.row, styles.block]}>
+        <View style={styles.actions}>
+          <Button
+            label="Scan code"
+            icon="scan"
+            variant="secondary"
+            disabled={!running}
+            loading={scanning}
+            onPress={scan}
+            style={styles.flex}
+          />
+          <Button
+            label="My code"
+            icon="qr"
+            variant="secondary"
+            disabled={!running}
+            onPress={() => navigation.navigate('ShareCode', {})}
+            style={styles.flex}
+          />
+        </View>
         <Button
-          label="New group"
+          label="New crew"
+          icon="plus"
+          size="lg"
           disabled={!running}
           onPress={() => navigation.navigate('NewGroup')}
-          style={styles.flex}
+          style={styles.wide}
         />
-        <Button
-          label="Scan code"
-          variant="secondary"
-          disabled={!running}
-          loading={scanning}
-          onPress={scan}
-          style={[styles.flex, styles.gap]}
-        />
-      </View>
-      <Button
-        label="Show my code"
-        variant="ghost"
-        disabled={!running}
-        onPress={() => navigation.navigate('ShareCode', {})}
-      />
 
-      {Object.values(pendingJoins).map(join => (
-        <Card key={join.groupId} style={styles.block}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            {join.status === 'rejected' ? 'Declined:' : 'Waiting to join'}{' '}
-            {join.groupName}
-          </Text>
-          <Text style={[styles.sub, { color: theme.muted }]}>
-            {join.status === 'rejected'
-              ? 'The admin declined your request.'
-              : 'The admin needs to approve you. Works best when you are close to them.'}
-          </Text>
-          <Button
-            label={join.status === 'rejected' ? 'Dismiss' : 'Cancel request'}
-            variant="secondary"
-            compact
-            onPress={() => removePendingJoin(join.groupId)}
-            style={styles.start}
-          />
-        </Card>
-      ))}
+        {Object.values(pendingJoins).map(join => (
+          <Card
+            key={join.groupId}
+            background={join.status === 'rejected' ? undefined : palette.amber}
+            style={styles.pending}
+          >
+            <Text
+              style={[
+                type.label(13, 0.02),
+                {
+                  color: join.status === 'rejected' ? theme.text : palette.ink,
+                },
+              ]}
+            >
+              {join.status === 'rejected' ? 'Not let in: ' : 'Waiting to join '}
+              {join.groupName}
+            </Text>
+            <Text
+              style={[
+                type.meta(12),
+                styles.sub,
+                {
+                  color: join.status === 'rejected' ? theme.muted : palette.ink,
+                },
+              ]}
+            >
+              {join.status === 'rejected'
+                ? 'The admin said not now.'
+                : 'The admin has to let you in. Works best close to them.'}
+            </Text>
+            <Button
+              label={join.status === 'rejected' ? 'Dismiss' : 'Cancel request'}
+              variant={join.status === 'rejected' ? 'secondary' : 'white'}
+              size="sm"
+              onPress={() => removePendingJoin(join.groupId)}
+              style={styles.start}
+            />
+          </Card>
+        ))}
 
-      <View style={styles.block}>
-        <SectionTitle>Groups</SectionTitle>
+        <SectionTitle style={styles.section}>Your crews</SectionTitle>
         {groupList.length === 0 ? (
-          <Text style={[styles.sub, { color: theme.muted }]}>
-            No groups yet.
+          <Text style={[type.body(13), { color: theme.muted }]}>
+            No crews yet. Start one or scan a friend's code.
           </Text>
         ) : (
-          groupList.map(group => {
-            const conv = groupConv(group.id);
-            const people = Object.keys(group.members).length + 1;
-            const sos = Object.values(group.members).some(m => m.sos?.active);
-            const active = group.id === activeGroupId;
-            return (
-              <Pressable
-                key={group.id}
-                accessibilityRole="button"
-                onPress={() => showOnRadar(group.id)}
-              >
-                <Card
-                  style={[
-                    styles.row,
-                    styles.item,
-                    active && { borderColor: theme.primary },
-                    sos && { borderColor: theme.danger },
-                  ]}
+          <Card style={styles.list}>
+            {groupList.map((group, index) => {
+              const conv = groupConv(group.id);
+              const people = Object.keys(group.members).length + 1;
+              const sos = Object.values(group.members).some(m => m.sos?.active);
+              const active = group.id === activeGroupId;
+              return (
+                <Row
+                  key={group.id}
+                  last={index === groupList.length - 1}
+                  accessibilityLabel={`Show ${group.name} on the radar`}
+                  onPress={() => showOnRadar(group.id)}
                 >
+                  <View
+                    style={[
+                      styles.mark,
+                      {
+                        borderColor: theme.ink,
+                        backgroundColor: sos
+                          ? palette.red
+                          : active
+                          ? palette.lime
+                          : 'transparent',
+                      },
+                    ]}
+                  />
                   <View style={styles.flex}>
-                    <Text style={[styles.title, { color: theme.text }]}>
+                    <Text
+                      numberOfLines={1}
+                      style={[type.label(13.5, 0.02), { color: theme.text }]}
+                    >
                       {group.name}
                     </Text>
                     <Text
                       style={[
-                        styles.sub,
+                        type.meta(11.5),
                         { color: sos ? theme.danger : theme.muted },
                       ]}
                     >
-                      {sos
-                        ? 'Someone needs help'
-                        : `${people} ${people === 1 ? 'person' : 'people'}`}
-                      {active ? ' · on radar' : ''}
+                      {sos ? 'Someone needs help' : `${people} of you`}
+                      {active ? ' · on the radar' : ''}
                     </Text>
                   </View>
-                  <Badge count={unread[conv] ?? 0} />
-                </Card>
-              </Pressable>
-            );
-          })
+                  <Count count={unread[conv] ?? 0} />
+                  <Icon name="chevron" size={16} color={theme.muted} />
+                </Row>
+              );
+            })}
+          </Card>
         )}
-      </View>
 
-      {directList.length > 0 ? (
-        <View style={styles.block}>
-          <SectionTitle>Direct messages</SectionTitle>
-          {directList.map(({ conv, last }) => {
-            const address = conv.slice(2);
-            const peer = directPeers[address];
-            const name = peer?.name ?? shortAddress(address);
-            return (
-              <Pressable
-                key={conv}
-                accessibilityRole="button"
-                onPress={() =>
-                  navigation.navigate('Chat', { conv: conv as ConversationId })
-                }
-              >
-                <Card style={[styles.row, styles.item]}>
-                  <Avatar
-                    name={name}
-                    color={peer?.color ?? theme.faint}
-                    size={36}
-                  />
-                  <View style={[styles.flex, styles.gap]}>
-                    <Text style={[styles.title, { color: theme.text }]}>
-                      {name}
-                    </Text>
-                    <Text
-                      style={[styles.sub, { color: theme.muted }]}
-                      numberOfLines={1}
-                    >
-                      {last?.text}
-                    </Text>
-                  </View>
-                  <Badge count={unread[conv] ?? 0} />
-                </Card>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-    </ScrollView>
+        {directList.length > 0 ? (
+          <>
+            <SectionTitle style={styles.section}>Direct messages</SectionTitle>
+            <Card style={styles.list}>
+              {directList.map(({ conv, last }, index) => {
+                const address = conv.slice(2);
+                const peer = directPeers[address];
+                const name = peer?.name ?? shortAddress(address);
+                return (
+                  <Row
+                    key={conv}
+                    last={index === directList.length - 1}
+                    accessibilityLabel={`Chat with ${name}`}
+                    onPress={() =>
+                      navigation.navigate('Chat', {
+                        conv: conv as ConversationId,
+                      })
+                    }
+                  >
+                    <Avatar
+                      name={name}
+                      color={peer?.color ?? theme.faint}
+                      size={32}
+                    />
+                    <View style={styles.flex}>
+                      <Text
+                        numberOfLines={1}
+                        style={[type.label(13, 0.02), { color: theme.text }]}
+                      >
+                        {name}
+                      </Text>
+                      <Text
+                        style={[type.meta(11.5), { color: theme.muted }]}
+                        numberOfLines={1}
+                      >
+                        {last?.mine ? 'You: ' : ''}
+                        {last?.kind === 'photo' ? 'Photo' : last?.text}
+                      </Text>
+                    </View>
+                    <Count count={unread[conv] ?? 0} />
+                  </Row>
+                );
+              })}
+            </Card>
+          </>
+        ) : null}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 40 },
-  flex: { flex: 1 },
-  gap: { marginLeft: 10 },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  block: { marginTop: 20 },
-  item: { marginBottom: 10 },
+  flex: { flex: 1, minWidth: 0 },
+  content: { paddingHorizontal: 18, paddingTop: 4 },
+  me: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: BORDER,
+  },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  wide: { marginTop: 10 },
+  pending: { marginTop: 14 },
+  sub: { marginTop: 3 },
   start: { alignSelf: 'flex-start', marginTop: 12 },
-  title: { fontSize: 17, fontWeight: '800' },
-  sub: { marginTop: 3, fontSize: 14, fontWeight: '500', lineHeight: 19 },
+  section: { marginTop: 24 },
+  list: { paddingVertical: 2 },
+  mark: {
+    width: 12,
+    height: 12,
+    borderWidth: BORDER,
+    transform: [{ rotate: '45deg' }],
+    marginHorizontal: 3,
+  },
 });

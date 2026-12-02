@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -8,12 +8,13 @@ import {
   View,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import { Button } from '../components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BORDER, Button, Sticker, TopBar } from '../components/ui';
 import type { ScreenProps } from '../navigation/types';
 import { groupInviteLink, personalLink } from '../services/mesh';
 import { useGroups } from '../state/groups';
 import { useProfile } from '../state/profile';
-import { useTheme } from '../theme';
+import { hardShadow, palette, type, useTheme } from '../theme';
 
 export function ShareCodeScreen({
   navigation,
@@ -26,9 +27,7 @@ export function ShareCodeScreen({
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useLayoutEffect(() => {
-    navigation.setOptions({ title: groupId ? 'Invite to group' : 'My code' });
-  }, [navigation, groupId]);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     let active = true;
@@ -43,69 +42,109 @@ export function ShareCodeScreen({
   }, [groupId]);
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-    >
-      <Text style={[styles.title, { color: theme.text }]}>
-        {groupId ? group?.name ?? 'Group' : name}
-      </Text>
-      <Text style={[styles.lead, { color: theme.muted }]}>
-        {groupId
-          ? group?.isAdmin
-            ? "Friends scan this to ask to join. You'll approve each request, so stay close until they're in."
-            : 'Friends scan this to ask the group admin to let them in.'
-          : 'A group admin can scan this to add you directly.'}
-      </Text>
+    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <TopBar
+        title={groupId ? 'Invite' : 'My code'}
+        subtitle={groupId ? group?.name ?? 'Crew' : name ?? undefined}
+        onBack={() => navigation.goBack()}
+      />
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 28 },
+        ]}
+      >
+        <Text style={[type.body(14), styles.lead, { color: theme.muted }]}>
+          {groupId
+            ? group?.isAdmin
+              ? "Friends scan this to ask to join. You let each one in, so stay close till they're in."
+              : 'Friends scan this to ask the crew admin to let them in.'
+            : 'Someone running a crew can scan this to add you straight in.'}
+        </Text>
 
-      <View style={styles.qrBox}>
+        <View style={styles.ticketWrap}>
+          <View
+            style={[
+              styles.ticket,
+              { borderColor: theme.ink },
+              hardShadow(theme.ink, 5),
+            ]}
+          >
+            <View style={styles.ticketTop}>
+              <Sticker label={groupId ? 'Crew pass' : 'Flare'} />
+              <Text
+                numberOfLines={1}
+                style={[type.display(17), styles.ticketName]}
+              >
+                {groupId ? group?.name ?? 'Crew' : name}
+              </Text>
+            </View>
+            <View style={styles.qr}>
+              {link ? (
+                // Always dark-on-white: scanners read that most reliably.
+                <QRCode
+                  value={link}
+                  size={236}
+                  color="#000000"
+                  backgroundColor="#FFFFFF"
+                  quietZone={12}
+                />
+              ) : error ? (
+                <Text style={[type.meta(13), styles.error]}>{error}</Text>
+              ) : (
+                <ActivityIndicator color={palette.ink} />
+              )}
+            </View>
+          </View>
+        </View>
+
         {link ? (
-          // Always dark-on-white: scanners read that most reliably.
-          <QRCode
-            value={link}
-            size={260}
-            color="#000000"
-            backgroundColor="#FFFFFF"
-            quietZone={16}
+          <Button
+            label="Share as link"
+            icon="share"
+            variant="secondary"
+            onPress={() => Share.share({ message: link })}
+            style={styles.share}
           />
-        ) : error ? (
-          <Text style={[styles.error, { color: theme.danger }]}>{error}</Text>
-        ) : (
-          <ActivityIndicator color={theme.primary} />
-        )}
-      </View>
-
-      {link ? (
-        <Button
-          label="Share as link"
-          variant="secondary"
-          onPress={() => Share.share({ message: link })}
-          style={styles.share}
-        />
-      ) : null}
-      <Text style={[styles.hint, { color: theme.faint }]}>
-        Scanning in person is safest. A shared link works too, but only send it
-        to people you trust.
-      </Text>
-    </ScrollView>
+        ) : null}
+        <Text style={[type.meta(12), styles.hint, { color: theme.muted }]}>
+          Scanning in person is safest. A link works too, but only send it to
+          people you trust.
+        </Text>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 24, alignItems: 'stretch' },
-  title: { fontSize: 26, fontWeight: '800', textAlign: 'center' },
-  lead: { marginTop: 10, fontSize: 15, lineHeight: 21, textAlign: 'center' },
-  qrBox: {
-    marginTop: 28,
-    alignSelf: 'center',
-    width: 292,
-    height: 292,
-    borderRadius: 24,
+  flex: { flex: 1 },
+  content: { paddingHorizontal: 18, paddingTop: 4 },
+  lead: { textAlign: 'center', paddingHorizontal: 6 },
+  ticketWrap: { alignItems: 'center', marginTop: 22 },
+  ticket: {
+    width: 282,
+    borderRadius: 22,
+    borderWidth: BORDER,
     backgroundColor: '#FFFFFF',
+    paddingTop: 14,
+    paddingBottom: 10,
+    alignItems: 'center',
+  },
+  ticketTop: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+  },
+  ticketName: { flex: 1, color: palette.ink },
+  qr: {
+    width: 262,
+    height: 262,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  error: { padding: 16, textAlign: 'center', fontWeight: '700' },
-  share: { marginTop: 28 },
-  hint: { marginTop: 16, fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  error: { padding: 16, textAlign: 'center', color: palette.red },
+  share: { marginTop: 26 },
+  hint: { marginTop: 14, textAlign: 'center' },
 });

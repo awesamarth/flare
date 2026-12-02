@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button } from '../components/ui';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Button, Field, SectionTitle, TopBar } from '../components/ui';
 import type { ScreenProps } from '../navigation/types';
 import { createGroup } from '../services/mesh';
 import { useGroups } from '../state/groups';
-import { useTheme } from '../theme';
+import { type, useTheme } from '../theme';
 
 export function NewGroupScreen({ navigation }: ScreenProps<'NewGroup'>) {
   const theme = useTheme();
@@ -20,7 +20,7 @@ export function NewGroupScreen({ navigation }: ScreenProps<'NewGroup'>) {
       navigation.popTo('Home');
     } catch (error) {
       Alert.alert(
-        "Couldn't create group",
+        "Couldn't start the crew",
         error instanceof Error ? error.message : String(error),
       );
       setBusy(false);
@@ -28,67 +28,42 @@ export function NewGroupScreen({ navigation }: ScreenProps<'NewGroup'>) {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      <Text style={[styles.label, { color: theme.muted }]}>Group name</Text>
-      <TextInput
-        value={name}
-        onChangeText={setName}
-        placeholder="e.g. Sunburn crew"
-        placeholderTextColor={theme.faint}
-        maxLength={40}
-        autoFocus
-        returnKeyType="done"
-        onSubmitEditing={() => trimmed && !busy && create()}
-        style={[
-          styles.input,
-          {
-            color: theme.text,
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-          },
-        ]}
-      />
-      <Text style={[styles.hint, { color: theme.faint }]}>
-        You'll be the admin. Friends join by scanning your group code, and you
-        approve each one. Messages and locations are end-to-end encrypted.
-      </Text>
-      <Button
-        label="Create group"
-        onPress={create}
-        loading={busy}
-        disabled={!trimmed}
-        style={styles.cta}
-      />
+    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <TopBar title="New crew" onBack={() => navigation.goBack()} />
+      <View style={styles.body}>
+        <SectionTitle>Crew name</SectionTitle>
+        <Field
+          value={name}
+          onChangeText={setName}
+          placeholder="e.g. Pit crew"
+          maxLength={40}
+          autoFocus
+          returnKeyType="done"
+          onSubmitEditing={() => trimmed && !busy && create()}
+          style={styles.input}
+        />
+        <Text style={[type.body(13), styles.hint, { color: theme.muted }]}>
+          You'll run it. Friends join by scanning your crew code and you let
+          each one in. Messages and locations are end-to-end encrypted.
+        </Text>
+        <Button
+          label="Start the crew"
+          icon="plus"
+          size="lg"
+          onPress={create}
+          loading={busy}
+          disabled={!trimmed}
+          style={styles.cta}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    padding: 24,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginBottom: 10,
-  },
-  input: {
-    height: 52,
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  hint: {
-    marginTop: 14,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  cta: {
-    marginTop: 28,
-  },
+  flex: { flex: 1 },
+  body: { paddingHorizontal: 18, paddingTop: 8 },
+  input: { height: 52, fontSize: 17 },
+  hint: { marginTop: 12 },
+  cta: { marginTop: 24 },
 });

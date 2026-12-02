@@ -1,11 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { BeaconButton } from '../components/BeaconButton';
+import { Icon } from '../components/Icon';
 import { MeshStatusPill } from '../components/MeshStatusPill';
 import { Radar } from '../components/Radar';
 import { SosButton } from '../components/SosButton';
-import { Avatar, Badge, Button } from '../components/ui';
+import {
+  Avatar,
+  BORDER,
+  Button,
+  Card,
+  Count,
+  Sticker,
+  pressedStyle,
+} from '../components/ui';
 import {
   bearingDeg,
   compassPoint,
@@ -27,7 +37,7 @@ import { liveBeacon, useGroups } from '../state/groups';
 import { useProfile } from '../state/profile';
 import { directConv, groupConv, useMessages } from '../state/messages';
 import { useRuntime } from '../state/runtime';
-import { useTheme, type Theme } from '../theme';
+import { palette, type, useTheme, type Theme } from '../theme';
 
 export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const theme = useTheme();
@@ -145,7 +155,7 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
     }
     Alert.alert(
       'Pause location sharing?',
-      'Your groups stop seeing where you are and your last position is removed from their radar. SOS still sends your location.',
+      'Your crews stop seeing where you are and your last position is removed from their radar. SOS still sends your location.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -160,39 +170,44 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const sensorLine = (() => {
     if (!shareLocation) {
       return {
-        text: 'Location sharing paused · tap to share again',
+        text: 'Sharing paused · tap to share',
         warn: true,
       };
     }
     if (locationStatus === 'denied') {
       return {
-        text: 'Location is off for Flare, so distances are unavailable',
+        text: 'Location is off for Flare',
         warn: true,
       };
     }
     if (locationStatus === 'off') {
-      return { text: 'Turn on location services to see distances', warn: true };
+      return { text: 'Turn on location', warn: true };
     }
     if (!position) {
       return {
-        text: 'Finding GPS… can take a minute without internet',
+        text: 'Finding GPS…',
         warn: false,
       };
     }
     if (headingAvailable && heading?.quality === 'poor') {
       return {
-        text: 'Compass needs calibrating: wave phone in a figure 8',
+        text: 'Compass: wave in a figure 8',
         warn: true,
       };
     }
     const stale = now - position.ts > 60_000;
     return {
       text: `GPS ±${Math.round(position.acc)} m${
-        stale ? ` · last fix ${formatAgo(position.ts, now)}` : ''
+        stale ? ` · fix ${formatAgo(position.ts, now)}` : ''
       }${useHeading ? '' : ' · north up'}`,
       warn: stale,
     };
   })();
+
+  const beaconDir =
+    beaconWhere && useHeading && heading
+      ? beaconWhere.bearing - heading.deg
+      : beaconWhere?.bearing;
 
   return (
     <View
@@ -201,25 +216,32 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
         {
           backgroundColor: theme.background,
           paddingTop: insets.top + 12,
-          paddingBottom: insets.bottom + 12,
+          paddingBottom: insets.bottom + 14,
         },
       ]}
     >
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Groups and chats"
+          accessibilityLabel="Crews and chats"
           onPress={() => navigation.navigate('Groups')}
           style={styles.titleBox}
         >
           <View style={styles.eyebrowRow}>
-            <Text style={[styles.eyebrow, { color: theme.primary }]}>
-              {group ? 'FLARE GROUP' : 'FLARE'} ▾
+            <Sticker label="Flare" />
+            <Text style={[type.label(10.5, 0.1), { color: theme.muted }]}>
+              Crews
             </Text>
-            <Badge count={totalUnread} />
+            <View style={styles.down}>
+              <Icon name="chevron" size={13} color={theme.muted} />
+            </View>
+            <Count count={totalUnread} />
           </View>
-          <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-            {group?.name ?? 'No group yet'}
+          <Text
+            style={[type.display(32), styles.title, { color: theme.text }]}
+            numberOfLines={2}
+          >
+            {group?.name ?? 'No crew yet'}
           </Text>
         </Pressable>
         <View style={styles.headerRight}>
@@ -236,36 +258,93 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
       </View>
 
       {meshProblem ? (
-        <Pressable
+        <Notice
+          tone="danger"
           onPress={() => startMesh()}
-          style={[styles.banner, { backgroundColor: theme.dangerSoft }]}
-        >
-          <Text style={[styles.bannerText, { color: theme.danger }]}>
-            {meshStatus === 'bluetooth_off'
-              ? 'Bluetooth is off. Turn it on, then tap to retry.'
+          title={
+            meshStatus === 'bluetooth_off'
+              ? 'Bluetooth is off'
               : meshStatus === 'permission_denied'
-              ? 'Flare needs Nearby devices permission. Tap to retry.'
-              : "Mesh couldn't start. Tap to retry."}
-          </Text>
-        </Pressable>
+              ? 'Flare needs Nearby devices'
+              : "Mesh couldn't start"
+          }
+          body="Tap to try again"
+        />
       ) : null}
       {sosMembers.map(m => (
-        <Pressable
+        <Notice
           key={m.address}
+          tone="danger"
           onPress={() => setSelected(m.address)}
-          style={[styles.banner, { backgroundColor: theme.danger }]}
-        >
-          <Text style={[styles.bannerText, styles.onDanger]}>
-            {m.name ?? 'Someone'} sent an SOS{' '}
-            {m.sos ? formatAgo(m.sos.ts, now) : ''}
-          </Text>
-        </Pressable>
+          title={`${m.name ?? 'Someone'} sent an SOS`}
+          body={`${m.sos ? formatAgo(m.sos.ts, now) : ''} · tap to see where`}
+        />
       ))}
+      {beacon && !myBeacon ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${beaconName} is calling the crew`}
+          onPress={() =>
+            group?.members[beacon.by] ? setSelected(beacon.by) : undefined
+          }
+          style={({ pressed }) => [
+            styles.beacon,
+            { borderColor: theme.ink },
+            pressedStyle(pressed, theme.ink),
+          ]}
+        >
+          <View style={styles.arrowDisc}>
+            {beaconDir === undefined ? (
+              <Icon name="beacon" size={18} color={palette.pink} />
+            ) : (
+              <View style={{ transform: [{ rotate: `${beaconDir}deg` }] }}>
+                <Svg width={18} height={18} viewBox="0 0 24 24">
+                  <Path d="M12 3l7 16-7-4-7 4z" fill={palette.pink} />
+                </Svg>
+              </View>
+            )}
+          </View>
+          <View style={styles.flex}>
+            <Text
+              numberOfLines={1}
+              style={[type.label(12.5, 0.01), { color: palette.ink }]}
+            >
+              {beaconName} wants the crew
+            </Text>
+            <Text numberOfLines={1} style={[type.meta(11.5), styles.onPink]}>
+              {beaconWhere
+                ? `Head ${compassWord(beaconWhere.bearing)}`
+                : 'Waiting for your GPS'}{' '}
+              · {formatAgo(beacon.ts, now)}
+            </Text>
+          </View>
+          {beaconWhere ? (
+            <Text style={[type.display(22), { color: palette.ink }]}>
+              {beaconWhere.distance <=
+              Math.max(10, beacon.acc + (position?.acc ?? 0))
+                ? 'HERE'
+                : formatDistance(beaconWhere.distance).replace(' ', '')}
+            </Text>
+          ) : null}
+        </Pressable>
+      ) : null}
+      {group && requests > 0 ? (
+        <Notice
+          tone="amber"
+          onPress={() => navigation.navigate('Group', { groupId: group.id })}
+          title={`${requests} ${
+            requests === 1 ? 'person wants' : 'people want'
+          } in`}
+          body="Tap to let them in"
+        />
+      ) : null}
       {group &&
       shareLocation &&
       locationStatus === 'ok' &&
-      !backgroundLocation ? (
-        <Pressable
+      !backgroundLocation &&
+      !beacon &&
+      requests === 0 ? (
+        <Notice
           onPress={() =>
             requestPocketMode().catch(e =>
               Alert.alert(
@@ -274,31 +353,16 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
               ),
             )
           }
-          style={[styles.banner, { backgroundColor: theme.surface }]}
-        >
-          <Text style={[styles.bannerText, { color: theme.text }]}>
-            Keep sharing your location with the phone in your pocket · Allow all
-            the time
-          </Text>
-        </Pressable>
-      ) : null}
-      {group && requests > 0 ? (
-        <Pressable
-          onPress={() => navigation.navigate('Group', { groupId: group.id })}
-          style={[styles.banner, { backgroundColor: theme.primarySoft }]}
-        >
-          <Text style={[styles.bannerText, { color: theme.text }]}>
-            {requests} {requests === 1 ? 'person wants' : 'people want'} to join
-            · Review
-          </Text>
-        </Pressable>
+          title="Keep sharing from your pocket"
+          body="Allow location all the time"
+        />
       ) : null}
 
       <View
         style={styles.hero}
         onLayout={e => {
           const { width, height } = e.nativeEvent.layout;
-          setRadarSize(Math.floor(Math.min(width, height, 400)));
+          setRadarSize(Math.floor(Math.min(width, height, 380)));
         }}
       >
         {radarSize > 0 ? (
@@ -328,108 +392,111 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
       <Pressable
         accessibilityRole="switch"
         accessibilityState={{ checked: shareLocation }}
-        accessibilityLabel="Share my location with my groups"
+        accessibilityLabel="Share my location with my crews"
         onPress={toggleSharing}
-        hitSlop={8}
+        hitSlop={10}
+        style={styles.sensorRow}
       >
         <Text
+          numberOfLines={1}
           style={[
-            styles.sensor,
-            { color: sensorLine.warn ? theme.warning : theme.faint },
+            type.label(10.5, 0.08),
+            { color: sensorLine.warn ? theme.warning : theme.muted },
           ]}
         >
           {sensorLine.text}
-          {group ? (
-            <Text
-              style={{ color: shareLocation ? theme.success : theme.warning }}
-            >
-              {shareLocation ? '  ·  sharing' : ''}
-            </Text>
-          ) : null}
         </Text>
+        {group && shareLocation ? (
+          <>
+            <Text style={[type.label(10.5), { color: theme.muted }]}>·</Text>
+            <View
+              style={[styles.liveDot, { backgroundColor: theme.success }]}
+            />
+            <Text style={[type.label(10.5, 0.08), { color: theme.text }]}>
+              Sharing
+            </Text>
+          </>
+        ) : null}
       </Pressable>
 
-      <View
-        style={[
-          styles.sheet,
-          { backgroundColor: theme.surface, borderColor: theme.border },
-        ]}
-      >
+      <Card style={styles.sheet}>
         {!group ? (
           <>
-            <Text style={[styles.sheetTitle, { color: theme.text }]}>
-              Start a group
+            <Text style={[type.display(19), { color: theme.text }]}>
+              Start a crew
             </Text>
-            <Text style={[styles.sheetBody, { color: theme.muted }]}>
-              Make one and have friends scan your code, or scan a friend's group
+            <Text style={[type.body(13), styles.sub, { color: theme.muted }]}>
+              Make one and have friends scan your code, or scan a friend's crew
               code to join.
             </Text>
-            <View style={styles.actions}>
-              <Button
-                label="New group"
-                disabled={!meshRunning}
-                onPress={() => navigation.navigate('NewGroup')}
-                style={styles.flex}
-              />
+            <View style={styles.actionsGrid}>
               <Button
                 label="Scan code"
+                icon="scan"
                 variant="secondary"
                 disabled={!meshRunning}
                 loading={busy === 'scan'}
                 onPress={scan}
-                style={[styles.flex, styles.gap]}
+                style={styles.flex}
+              />
+              <Button
+                label="New crew"
+                icon="plus"
+                disabled={!meshRunning}
+                onPress={() => navigation.navigate('NewGroup')}
+                style={styles.flex}
               />
             </View>
           </>
         ) : selectedMember ? (
           <>
             <View style={styles.sheetTop}>
-              <View style={styles.identity}>
-                <Avatar
-                  name={selectedMember.name}
-                  color={selectedMember.color ?? theme.faint}
-                  size={52}
-                />
-                <View style={styles.identityText}>
-                  <Text
-                    style={[styles.friendName, { color: theme.text }]}
-                    numberOfLines={1}
-                  >
-                    {selectedMember.name ??
-                      shortAddress(selectedMember.address)}
-                  </Text>
-                  <Text style={[styles.sheetBody, { color: theme.muted }]}>
-                    {selectedLocated && useHeading && heading
-                      ? relativeDirection(selectedLocated.bearing - heading.deg)
-                      : selectedMember.loc
-                      ? 'On the radar'
-                      : selectedMember.locPausedAt
-                      ? 'Paused location sharing'
-                      : 'No location yet'}
-                  </Text>
-                </View>
+              <Avatar
+                name={selectedMember.name}
+                color={selectedMember.color ?? theme.faint}
+                size={46}
+              />
+              <View style={styles.flex}>
+                <Text
+                  style={[type.display(20), { color: theme.text }]}
+                  numberOfLines={1}
+                >
+                  {selectedMember.name ?? shortAddress(selectedMember.address)}
+                </Text>
+                <Text
+                  style={[type.meta(12), styles.sub, { color: theme.muted }]}
+                  numberOfLines={1}
+                >
+                  {selectedLocated && useHeading && heading
+                    ? relativeDirection(selectedLocated.bearing - heading.deg)
+                    : selectedMember.loc
+                    ? 'On the radar'
+                    : selectedMember.locPausedAt
+                    ? 'Paused location sharing'
+                    : 'No location yet'}
+                </Text>
               </View>
               {preferBle && bleRange ? (
                 <View style={styles.distanceBlock}>
-                  <Text style={[styles.distance, { color: theme.text }]}>
+                  <Text style={[type.display(24), { color: theme.text }]}>
                     {formatRange(bleRange)}
                   </Text>
-                  <Text style={[styles.caption, { color: theme.muted }]}>
-                    via Bluetooth
+                  <Text style={[type.label(9.5), { color: theme.muted }]}>
+                    Bluetooth
                   </Text>
                 </View>
               ) : selectedLocated ? (
                 <View style={styles.distanceBlock}>
-                  <Text style={[styles.distance, { color: theme.text }]}>
+                  <Text style={[type.display(26), { color: theme.text }]}>
                     {formatDistance(selectedLocated.distance)}
                   </Text>
-                  <Text style={[styles.caption, { color: theme.muted }]}>
+                  <Text style={[type.label(9.5), { color: theme.muted }]}>
                     away
                   </Text>
                 </View>
               ) : null}
             </View>
-            <View style={styles.metrics}>
+            <View style={[styles.metrics, { borderColor: theme.border }]}>
               <Metric
                 theme={theme}
                 label="Direction"
@@ -460,27 +527,21 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
                 }
               />
             </View>
-            <View style={styles.actions}>
-              <Button
-                label="Ping"
-                disabled={!meshRunning}
-                loading={busy === 'ping'}
-                onPress={() =>
-                  run('ping', () => sendPing(group.id, selectedMember.address))
-                }
-              />
+            <View style={styles.actionsGrid}>
               <Button
                 label="Chat"
+                icon="chat"
                 variant="secondary"
                 onPress={() =>
                   navigation.navigate('Chat', {
                     conv: directConv(selectedMember.address),
                   })
                 }
-                style={[styles.flex, styles.gap]}
+                style={styles.flex}
               />
               <Button
                 label="Find"
+                icon="find"
                 variant="secondary"
                 onPress={() =>
                   navigation.navigate('Find', {
@@ -488,131 +549,185 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
                     groupId: group.id,
                   })
                 }
-                style={[styles.flex, styles.gap]}
+                style={styles.flex}
               />
             </View>
+            <Button
+              label="Ping their phone"
+              icon="bell"
+              size="lg"
+              disabled={!meshRunning}
+              loading={busy === 'ping'}
+              onPress={() =>
+                run('ping', () => sendPing(group.id, selectedMember.address))
+              }
+              style={styles.wide}
+            />
           </>
         ) : (
           <>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Crew details"
               onPress={() =>
                 navigation.navigate('Group', { groupId: group.id })
               }
               style={styles.sheetTop}
             >
               <View style={styles.flex}>
-                <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                <Text style={[type.display(18), { color: theme.text }]}>
                   {members.length === 0
-                    ? "It's just you so far"
-                    : `${members.length + 1} people · ${
-                        located.length
-                      } on radar`}
+                    ? 'Just you so far'
+                    : `${members.length + 1} of you, ${located.length} found`}
                 </Text>
-                <Text style={[styles.sheetBody, { color: theme.muted }]}>
+                <Text
+                  style={[type.meta(12), styles.sub, { color: theme.muted }]}
+                  numberOfLines={1}
+                >
                   {members.length === 0
-                    ? 'Tap Details to invite friends.'
+                    ? 'Invite friends from crew details'
                     : unplaced > 0 || paused > 0
-                    ? `${[
-                        unplaced > 0 &&
-                          `${unplaced} haven't shared a location yet`,
-                        paused > 0 && `${paused} paused sharing`,
+                    ? [
+                        unplaced > 0 && `${unplaced} not on the radar yet`,
+                        paused > 0 && `${paused} went dark`,
                       ]
                         .filter(Boolean)
-                        .join(' · ')} · tap a dot for details`
+                        .join(' · ')
                     : 'Tap a dot for distance and direction'}
                 </Text>
               </View>
-              <Text style={[styles.link, { color: theme.primary }]}>
-                Details
-              </Text>
+              <Icon name="chevron" size={18} color={theme.muted} />
             </Pressable>
-            {beacon ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  group.members[beacon.by] ? setSelected(beacon.by) : undefined
-                }
-                style={[styles.meetRow, { borderColor: theme.border }]}
-              >
-                <Text style={[styles.meetIcon, { color: theme.primary }]}>
-                  ◉
-                </Text>
-                <Text
-                  style={[styles.meetText, { color: theme.text }]}
-                  numberOfLines={1}
-                >
-                  {myBeacon
-                    ? `Your beacon is on · ${formatAgo(beacon.ts, now)}`
-                    : `${beaconName} is calling everyone${
-                        beaconWhere
-                          ? ` · ${describeOffset(
-                              beaconWhere.distance,
-                              beaconWhere.bearing,
-                              beacon.acc + (position?.acc ?? 0),
-                            )}`
-                          : ''
-                      }`}
-                </Text>
-              </Pressable>
-            ) : null}
             <Pressable
               accessibilityRole="button"
               onPress={() => navigation.navigate('Meet', { groupId: group.id })}
               style={[styles.meetRow, { borderColor: theme.border }]}
             >
-              <Text style={[styles.meetIcon, { color: theme.primary }]}>◆</Text>
+              <View
+                style={[
+                  styles.diamond,
+                  { borderColor: theme.ink },
+                  meet && styles.lime,
+                ]}
+              />
               <Text
-                style={[styles.meetText, { color: theme.text }]}
+                style={[
+                  type.label(11.5, 0.03),
+                  styles.flex,
+                  { color: theme.text },
+                ]}
                 numberOfLines={1}
               >
                 {meet
-                  ? `Meet: ${meet.label}${meet.when ? ` · ${meet.when}` : ''}${
-                      meetWhere
-                        ? ` · ${describeOffset(
-                            meetWhere.distance,
-                            meetWhere.bearing,
-                            meet.acc + (position?.acc ?? 0),
-                          )}`
-                        : ''
-                    }`
+                  ? `${meet.label}${meet.when ? ` · ${meet.when}` : ''}`
                   : 'Set a meeting point'}
               </Text>
+              {meet && meetWhere ? (
+                <Text style={[type.label(11.5, 0.03), { color: theme.muted }]}>
+                  {describeOffset(
+                    meetWhere.distance,
+                    meetWhere.bearing,
+                    meet.acc + (position?.acc ?? 0),
+                  )}
+                </Text>
+              ) : null}
             </Pressable>
-            <View style={styles.actions}>
-              <Pressable
-                accessibilityRole="button"
+            <View style={styles.actionsGrid}>
+              <Button
+                label="Chat"
+                icon="chat"
+                variant="secondary"
+                count={groupUnread}
                 onPress={() =>
                   navigation.navigate('Chat', { conv: groupConv(group.id) })
                 }
-                style={[styles.chat, { backgroundColor: theme.primary }]}
-              >
-                <Text style={[styles.chatText, { color: theme.onPrimary }]}>
-                  Chat
-                </Text>
-                <Badge count={groupUnread} />
-              </Pressable>
+                style={styles.flex}
+              />
               <Button
                 label="Map"
+                icon="map"
                 variant="secondary"
                 onPress={() =>
                   navigation.navigate('Map', { groupId: group.id })
                 }
-                style={[styles.flex, styles.gap]}
+                style={styles.flex}
               />
-              <View style={styles.gap}>
-                <BeaconButton
-                  groupId={group.id}
-                  groupName={group.name}
-                  active={myBeacon}
-                  disabled={!meshRunning}
-                />
-              </View>
             </View>
+            <BeaconButton
+              groupId={group.id}
+              groupName={group.name}
+              active={myBeacon}
+              since={myBeacon && beacon ? formatAgo(beacon.ts, now) : undefined}
+              disabled={!meshRunning}
+              style={styles.wide}
+            />
           </>
         )}
-      </View>
+      </Card>
     </View>
+  );
+}
+
+const WORDS = [
+  'north',
+  'northeast',
+  'east',
+  'southeast',
+  'south',
+  'southwest',
+  'west',
+  'northwest',
+];
+function compassWord(bearing: number) {
+  return WORDS[Math.round((((bearing % 360) + 360) % 360) / 45) % 8];
+}
+
+/** Full-width status strip under the header. */
+function Notice({
+  title,
+  body,
+  onPress,
+  tone,
+}: {
+  title: string;
+  body?: string;
+  onPress?: () => void;
+  tone?: 'danger' | 'amber';
+}) {
+  const theme = useTheme();
+  const bg =
+    tone === 'danger'
+      ? palette.red
+      : tone === 'amber'
+      ? palette.amber
+      : theme.surface;
+  const fg = tone === 'danger' ? '#FFFFFF' : tone ? palette.ink : theme.text;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}${body ? `, ${body}` : ''}`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.notice,
+        { backgroundColor: bg, borderColor: theme.ink },
+        pressedStyle(pressed, theme.ink),
+      ]}
+    >
+      <View style={styles.flex}>
+        <Text numberOfLines={1} style={[type.label(12, 0.02), { color: fg }]}>
+          {title}
+        </Text>
+        {body ? (
+          <Text
+            numberOfLines={1}
+            style={[type.meta(11.5), styles.soft, { color: fg }]}
+          >
+            {body}
+          </Text>
+        ) : null}
+      </View>
+      <Icon name="chevron" size={16} color={fg} />
+    </Pressable>
   );
 }
 
@@ -627,9 +742,11 @@ function Metric({
 }) {
   return (
     <View style={styles.metric}>
-      <Text style={[styles.metricLabel, { color: theme.muted }]}>{label}</Text>
+      <Text style={[type.label(9.5, 0.1), { color: theme.muted }]}>
+        {label}
+      </Text>
       <Text
-        style={[styles.metricValue, { color: theme.text }]}
+        style={[type.title(14), styles.metricValue, { color: theme.text }]}
         numberOfLines={1}
       >
         {value}
@@ -639,81 +756,90 @@ function Metric({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 20 },
-  flex: { flex: 1 },
-  gap: { marginLeft: 10 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  screen: { flex: 1, paddingHorizontal: 18 },
+  flex: { flex: 1, minWidth: 0 },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
-  titleBox: { flexShrink: 1, marginRight: 12 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  titleBox: { flexShrink: 1, marginRight: 10 },
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.8 },
-  title: { marginTop: 2, fontSize: 32, lineHeight: 38, fontWeight: '700' },
-  banner: {
-    marginTop: 10,
+  down: { transform: [{ rotate: '90deg' }], marginLeft: -4 },
+  title: { marginTop: 9 },
+  notice: {
+    marginTop: 12,
+    borderWidth: BORDER,
+    borderRadius: 14,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  beacon: {
+    marginTop: 14,
+    borderWidth: BORDER,
     borderRadius: 14,
     paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    backgroundColor: palette.pink,
   },
-  bannerText: { fontSize: 14, fontWeight: '800' },
-  onDanger: { color: '#FFFFFF' },
+  onPink: { color: palette.ink, opacity: 0.8 },
+  arrowDisc: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: palette.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   hero: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 8,
+    marginVertical: 6,
   },
-  sensor: {
-    textAlign: 'center',
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  sheet: { borderRadius: 28, borderWidth: 1, padding: 18 },
-  sheetTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sheetTitle: { fontSize: 18, fontWeight: '800' },
-  sheetBody: { marginTop: 3, fontSize: 14, fontWeight: '600' },
-  link: { fontSize: 14, fontWeight: '800', marginLeft: 12 },
-  identity: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  identityText: { marginLeft: 12, flexShrink: 1 },
-  friendName: { fontSize: 23, fontWeight: '800' },
-  distanceBlock: { alignItems: 'flex-end', marginLeft: 12 },
-  distance: { fontSize: 30, fontWeight: '800' },
-  caption: { marginTop: -2, fontSize: 12, fontWeight: '700' },
-  metrics: { flexDirection: 'row', marginTop: 18, marginHorizontal: -5 },
-  metric: { flex: 1, paddingHorizontal: 5 },
-  metricLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  metricValue: { marginTop: 5, fontSize: 14, fontWeight: '800' },
-  actions: { flexDirection: 'row', alignItems: 'center', marginTop: 18 },
-  meetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  meetIcon: { fontSize: 14, marginRight: 8 },
-  meetText: { flex: 1, fontSize: 14, fontWeight: '700' },
-  chat: {
-    flex: 1,
-    height: 50,
-    borderRadius: 25,
+  sensorRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
+    marginBottom: 10,
   },
-  chatText: { fontSize: 15, fontWeight: '900' },
+  liveDot: { width: 7, height: 7, borderRadius: 4 },
+  sheet: { borderRadius: 20 },
+  sheetTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  sub: { marginTop: 4 },
+  distanceBlock: { alignItems: 'flex-end' },
+  metrics: {
+    flexDirection: 'row',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1.5,
+  },
+  metric: { flex: 1 },
+  metricValue: { marginTop: 4 },
+  meetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 12,
+    paddingTop: 11,
+    borderTopWidth: 1.5,
+  },
+  diamond: {
+    width: 11,
+    height: 11,
+    borderWidth: BORDER,
+    transform: [{ rotate: '45deg' }],
+  },
+  actionsGrid: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  wide: { marginTop: 10 },
+  soft: { opacity: 0.8 },
+  lime: { backgroundColor: palette.lime },
 });

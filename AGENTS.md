@@ -45,12 +45,21 @@ Flare is a React Native mobile app concept for offline friend finding at crowded
 - `adb reverse tcp:8081 tcp:8081` only after reconnects / "Unable to load script".
 - Screenshot: `adb exec-out screencap -p > screenshots/flare-current.png`.
 
+## Design
+
+- "Wristband" look (festival flyer / sticker sheet): paper and ink, 2 px ink borders, 3 px hard offset shadows (`boxShadow`), acid lime (`#C8FF1A`) as the action colour, pink for Beacon, red for SOS. Light and dark mode follow the system.
+- Tokens and type presets in `src/theme/index.ts` (`palette`, `type`, `fonts`, `hardShadow`). Shared controls in `src/components/ui.tsx` (`Button`, `Chip`, `Card`, `Count`, `TopBar`, `Field`, `Row`, `Sticker`), line icons in `src/components/Icon.tsx`. Pressed controls sink into their shadow.
+- Fonts: Archivo Black (display) and static Archivo weights in `assets/fonts` (OFL), linked with `bunx react-native-asset`. Use `fonts.*` / `type.*`, never `fontWeight` (Android picks the wrong face).
+- Every screen draws its own `TopBar`; the native stack header is off.
+- Copy says "crew", not "group". Minimal or no emojis.
+- HTML mockups that the app follows: `design/mockups/` (`wristband.html` Home, `screens.html` Chat/Group/Find, `icon.html`).
+
 ## Assets
 
-- `assets/brand/flare.png`: 1024x1024 source art for app icons.
-- Android launcher: adaptive icon (`mipmap-anydpi-v26`) with the brand art as the background layer; legacy PNGs in `mipmap-*` for API 24-25.
-- `drawable/ic_notification.xml`: monochrome arrow for notifications and the themed launcher icon.
-- iOS app icons in `ios/Flare/Images.xcassets/AppIcon.appiconset`.
+- `assets/brand/flare-icon.svg`: source for every app icon (radar sticker on lime). 108 grid = Android adaptive size.
+- Android launcher: adaptive icon with `@color/ic_launcher_background` (lime) and vector `drawable/ic_launcher_foreground.xml`; legacy PNGs in `mipmap-*` for API 24-25 (rendered with `rsvg-convert`).
+- `drawable/ic_launcher_monochrome.xml` (themed icon) and `drawable/ic_notification.xml`: one-colour radar mark.
+- iOS app icons in `ios/Flare/Images.xcassets/AppIcon.appiconset` (rendered from the SVG, no alpha); launch screen is lime with `LaunchMark` (custom fonts don't load on iOS launch screens).
 
 ## Validation
 

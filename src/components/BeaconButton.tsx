@@ -5,22 +5,31 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { sendBeacon } from '../services/mesh';
-import { useTheme } from '../theme';
+import { palette, type, useTheme } from '../theme';
+import { Icon } from './Icon';
+import { BORDER, pressedStyle } from './ui';
 
-/** Call the group to where we're standing, or end our beacon. */
+/** The main Home action: call the crew to where we're standing, or end it. */
 export function BeaconButton({
   groupId,
   groupName,
   active,
+  since,
   disabled,
+  style,
 }: {
   groupId: string;
   groupName: string;
-  /** Our own beacon is live in this group. */
+  /** Our own beacon is live in this crew. */
   active: boolean;
+  /** "2m ago" while active. */
+  since?: string;
   disabled: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
   const [busy, setBusy] = useState(false);
@@ -41,42 +50,50 @@ export function BeaconButton({
 
   const confirm = () =>
     Alert.alert(
-      'Call everyone to you?',
+      'Call the crew to you?',
       `Everyone in ${groupName} gets an alert to come to where you're standing now. It ends on its own after 30 minutes.`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Call everyone', onPress: () => send(true) },
+        { text: 'Call the crew', onPress: () => send(true) },
       ],
     );
+
+  // Live: ink with a lime edge, so it reads as "on" from across the screen.
+  const bg = disabled ? theme.surfaceAlt : active ? palette.ink : palette.lime;
+  const fg = disabled ? theme.faint : active ? palette.lime : palette.ink;
+  const edge = disabled ? theme.faint : active ? palette.lime : theme.ink;
+  const inactive = disabled || busy;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        active ? 'End beacon' : 'Beacon: call everyone to you'
+        active ? 'End beacon' : 'Beacon: call the crew to you'
       }
-      disabled={disabled || busy}
+      accessibilityState={{ disabled: inactive }}
+      disabled={inactive}
       onPress={active ? () => send(false) : confirm}
       style={({ pressed }) => [
         styles.button,
-        {
-          borderColor: theme.primary,
-          backgroundColor: active ? theme.primary : theme.primarySoft,
-          opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
-        },
+        { backgroundColor: bg, borderColor: edge },
+        disabled ? null : pressedStyle(pressed, edge),
+        style,
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={active ? theme.onPrimary : theme.primary} />
+        <ActivityIndicator color={fg} />
       ) : (
-        <Text
-          style={[
-            styles.label,
-            { color: active ? theme.onPrimary : theme.primary },
-          ]}
-        >
-          {active ? 'End beacon' : 'Beacon'}
-        </Text>
+        <>
+          <Icon name="beacon" size={22} color={fg} />
+          <Text style={[type.label(15, 0.08), { color: fg }]}>
+            {active ? 'End beacon' : 'Beacon'}
+          </Text>
+          {active && since ? (
+            <Text style={[type.meta(11.5), styles.soft, { color: fg }]}>
+              · {since}
+            </Text>
+          ) : null}
+        </>
       )}
     </Pressable>
   );
@@ -84,13 +101,13 @@ export function BeaconButton({
 
 const styles = StyleSheet.create({
   button: {
-    minWidth: 96,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 2,
+    height: 56,
+    borderRadius: 12,
+    borderWidth: BORDER,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    gap: 9,
   },
-  label: { fontSize: 15, fontWeight: '900' },
+  soft: { opacity: 0.7 },
 });

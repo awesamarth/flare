@@ -1,11 +1,12 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRuntime } from '../state/runtime';
 import { useTheme } from '../theme';
+import { Chip, ChipText } from './ui';
 
 /**
- * Honest mesh status: "live" only when the mesh is running AND at least one
- * peer is in range. Otherwise says what's actually going on.
+ * Honest mesh status as signal bars: lit only when the mesh runs AND someone
+ * is in range. Otherwise it says what's actually going on.
  */
 export function MeshStatusPill({ onPress }: { onPress?: () => void }) {
   const theme = useTheme();
@@ -13,66 +14,54 @@ export function MeshStatusPill({ onPress }: { onPress?: () => void }) {
   const peers = useRuntime(s => Object.keys(s.neighbors).length);
 
   let label: string;
-  let color: string;
+  let bars = 0;
+  let problem = false;
   switch (status) {
     case 'running':
-      label = peers > 0 ? `${peers} nearby` : 'No one nearby';
-      color = peers > 0 ? theme.success : theme.warning;
+      label = peers > 0 ? `${peers} near` : 'Looking';
+      bars = peers === 0 ? 0 : peers === 1 ? 1 : peers === 2 ? 2 : 3;
       break;
     case 'starting':
-      label = 'Starting…';
-      color = theme.faint;
+      label = 'Starting';
       break;
     case 'bluetooth_off':
-      label = 'Bluetooth off';
-      color = theme.danger;
+      label = 'BT off';
+      problem = true;
       break;
     case 'permission_denied':
-      label = 'Needs permission';
-      color = theme.danger;
+      label = 'No access';
+      problem = true;
       break;
     case 'error':
-      label = 'Mesh error';
-      color = theme.danger;
+      label = 'Mesh off';
+      problem = true;
       break;
     default:
       label = 'Offline';
-      color = theme.faint;
   }
+  const color = problem ? theme.danger : theme.text;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Mesh status: ${label}`}
-      onPress={onPress}
-      style={[
-        styles.pill,
-        { backgroundColor: theme.surface, borderColor: theme.border },
-      ]}
-    >
-      <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={[styles.text, { color: theme.text }]}>{label}</Text>
-    </Pressable>
+    <Chip accessibilityLabel={`Mesh status: ${label}`} onPress={onPress}>
+      <View style={styles.bars}>
+        {[5, 8, 12].map((h, i) => (
+          <View
+            key={h}
+            style={[
+              styles.bar,
+              { height: h, backgroundColor: color },
+              i >= bars && styles.off,
+            ]}
+          />
+        ))}
+      </View>
+      <ChipText color={color}>{label}</ChipText>
+    </Chip>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: {
-    height: 34,
-    paddingHorizontal: 12,
-    borderRadius: 17,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  text: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 12 },
+  bar: { width: 3, borderRadius: 1 },
+  off: { opacity: 0.22 },
 });

@@ -562,9 +562,7 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
         {
           id: `${sender}:${payload.id}:${payload.active ? 'on' : 'off'}`,
           from: sender,
-          text: payload.active
-            ? `${name} needs help (SOS)`
-            : `${name} is OK now`,
+          text: payload.active ? `${name} sent an SOS` : `${name} is OK now`,
           ts: clampTs(payload.ts),
           mine: false,
           kind: 'sos',
@@ -622,7 +620,7 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
           {
             id: `${sender}:${payload.id}:on`,
             from: sender,
-            text: `${name} is calling everyone to them`,
+            text: `${name} is calling the crew`,
             ts,
             mine: false,
             kind: 'beacon',
@@ -639,7 +637,7 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
             )}`
           : 'Tap to see where';
         alert(
-          `${name} is calling everyone`,
+          `${name} is calling the crew`,
           `Head to them · ${where}`,
           'info',
           { groupId },
@@ -1302,7 +1300,7 @@ export async function sendSos(groupId: string, active: boolean) {
   useMessages.getState().add(
     groupConv(groupId),
     {
-      id,
+      id: `${id}:${active ? 'on' : 'off'}`,
       from: me() ?? '',
       text: active ? 'You sent an SOS' : 'You cancelled your SOS',
       ts: Date.now(),
@@ -1363,7 +1361,7 @@ export async function sendBeacon(groupId: string, active: boolean) {
     {
       id: `${id}:${active ? 'on' : 'off'}`,
       from: self,
-      text: active ? 'You called everyone to you' : 'You ended your beacon',
+      text: active ? 'You called the crew to you' : 'You ended your beacon',
       ts,
       mine: true,
       kind: 'beacon',

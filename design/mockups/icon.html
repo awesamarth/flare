@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Flare · app icon options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@700;900&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .opt { border-radius: var(--radius, 14px); background: var(--card); border: 1px solid var(--border); padding: 16px; }
+  .opt h3 { font: 700 15px var(--font-sans, system-ui); }
+  .opt h3 .n { opacity: .45; margin-right: 6px; }
+  .opt p { font: 400 12.5px/1.4 var(--font-sans, system-ui); opacity: .7; margin: 4px 0 12px; min-height: 35px; }
+  .row { display: flex; gap: 12px; align-items: flex-end; }
+  .big svg { width: 132px; height: 132px; display: block; }
+  .ios { border-radius: 30px; overflow: hidden; }
+  .walls { display: flex; flex-direction: column; gap: 8px; }
+  .wall { display: flex; gap: 10px; padding: 10px; border-radius: 12px; align-items: center; }
+  .wall.light { background: linear-gradient(135deg, #e9e4ff, #ffe1ec); }
+  .wall.dark { background: linear-gradient(135deg, #10131c, #2a1636); }
+  .wall .ic svg { width: 46px; height: 46px; display: block; }
+  .wall .ic.round { border-radius: 50%; overflow: hidden; }
+  .wall .ic.sq { border-radius: 11px; overflow: hidden; }
+  .wall .lbl { font: 600 9px var(--font-sans, system-ui); text-align: center; margin-top: 3px; }
+  .wall.light .lbl { color: #222; } .wall.dark .lbl { color: #eee; }
+  .note { font: 500 10.5px var(--font-mono, ui-monospace); opacity: .5; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="grid" id="root"></div>
+<script>
+const INK = '#141414', LIME = '#c8ff1a', PINK = '#ff5cb8', PAPER = '#f2ecdf', AMBER = '#ffb81f', COBALT = '#3150ff';
+
+// All icons drawn on a 108 grid (Android adaptive size); the safe zone is the middle 66.
+const ICONS = [
+  {
+    name: 'Radar sticker',
+    note: 'The Home radar as a sticker: paper disc, hard shadow, a friend dot and you.',
+    svg: () => `<rect width="108" height="108" fill="${LIME}"/>
+      <circle cx="56.5" cy="56.5" r="29" fill="${INK}"/>
+      <circle cx="54" cy="54" r="29" fill="${PAPER}" stroke="${INK}" stroke-width="3.5"/>
+      <circle cx="54" cy="54" r="15" fill="none" stroke="${INK}" stroke-opacity=".14" stroke-width="2.5"/>
+      <circle cx="68" cy="40" r="7.5" fill="${PINK}" stroke="${INK}" stroke-width="3"/>
+      <circle cx="54" cy="54" r="9" fill="${INK}"/>
+      <path d="M54 48 L58.5 58.5 L54 56 L49.5 58.5 Z" fill="${LIME}"/>`,
+  },
+  {
+    name: 'Beacon',
+    note: 'The Beacon mark (a dot calling out) in thick ink on lime. Reads at any size.',
+    svg: () => `<rect width="108" height="108" fill="${LIME}"/>
+      <g fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round">
+        <path d="M42 42a17 17 0 0 0 0 24M66 42a17 17 0 0 1 0 24"/>
+        <path d="M34 34a28 28 0 0 0 0 40M74 34a28 28 0 0 1 0 40"/>
+      </g>
+      <circle cx="56" cy="56" r="7.5" fill="${INK}"/>
+      <circle cx="54" cy="54" r="7.5" fill="${PINK}" stroke="${INK}" stroke-width="3"/>`,
+  },
+  {
+    name: 'You-arrow',
+    note: 'Just the arrow from the middle of the radar: lime on ink, pink hard shadow. Most minimal.',
+    svg: () => `<rect width="108" height="108" fill="${INK}"/>
+      <path d="M57 35 L75 76 L57 66 L39 76 Z" fill="${PINK}"/>
+      <path d="M54 32 L72 73 L54 63 L36 73 Z" fill="${LIME}" stroke="${PAPER}" stroke-width="0"/>`,
+  },
+  {
+    name: 'Crew dots',
+    note: 'Three friends in their colours finding each other. Friendly, less "navigation app".',
+    svg: () => `<rect width="108" height="108" fill="${PAPER}"/>
+      ${[[40, 44, PINK], [68, 46, AMBER], [54, 69, COBALT]].map(([x, y, c]) => `<circle cx="${x + 2.5}" cy="${y + 2.5}" r="12" fill="${INK}"/><circle cx="${x}" cy="${y}" r="12" fill="${c}" stroke="${INK}" stroke-width="3.5"/>`).join('')}
+      <circle cx="54" cy="53" r="4" fill="${INK}"/>`,
+  },
+];
+
+const svg = (i, mask) => `<svg viewBox="${mask === 'round' ? '0 0 108 108' : '9 9 90 90'}">${ICONS[i].svg()}</svg>`;
+
+document.getElementById('root').innerHTML = ICONS.map((ic, i) => `
+  <div class="opt">
+    <h3><span class="n">${i + 1}</span>${ic.name}</h3>
+    <p>${ic.note}</p>
+    <div class="row">
+      <div class="big ios">${svg(i)}</div>
+      <div class="walls">
+        ${['light', 'dark'].map(w => `<div class="wall ${w}">
+          <div><div class="ic sq">${svg(i)}</div><div class="lbl">iPhone</div></div>
+          <div><div class="ic round">${svg(i, 'round')}</div><div class="lbl">Android</div></div>
+        </div>`).join('')}
+      </div>
+    </div>
+  </div>`).join('');
+</script>
+</body>
+</html>

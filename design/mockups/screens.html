@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Flare · Chat, Group, Find</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  .sec { margin-bottom: 30px; }
+  .sec h2 { font: 700 18px/1.2 var(--font-sans, system-ui); }
+  .sec h2 .n { opacity: .45; margin-right: 6px; }
+  .sec p { font: 400 13px/1.45 var(--font-sans, system-ui); opacity: .72; margin: 5px 0 6px; max-width: 660px; }
+  .pair { display: flex; gap: 12px; flex-wrap: wrap; zoom: .93; }
+  .cap { font: 600 11px/1 var(--font-mono, ui-monospace); opacity: .5; margin: 0 0 6px 4px; letter-spacing: .08em; }
+
+  /* tokens (same as Home v2) */
+  .band { --ink: #141414; --paper: #f2ecdf; --card: #fffdf8; --soft: rgba(20,20,20,.55); --hair: rgba(20,20,20,.12);
+    --lime: #c8ff1a; --pink: #ff5cb8; --cobalt: #3150ff; --amber: #ffb81f; --red: #ff2f4e;
+    --bw: 2px; --sh: 3px; font-family: 'Archivo', sans-serif; color: var(--ink); background: var(--paper); }
+  .band.dark { --ink: #f2ecdf; --paper: #121211; --card: #1d1d1b; --soft: rgba(242,236,223,.55); --hair: rgba(242,236,223,.12); }
+
+  .phone { width: 340px; height: 736px; border-radius: 46px; position: relative; overflow: hidden; margin: 12px;
+    box-shadow: 0 0 0 10px #0b0b0c, 0 0 0 11px #2a2a2e, 0 20px 50px rgba(0,0,0,.35); }
+  .island { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 104px; height: 30px; border-radius: 18px; background: #000; z-index: 5; }
+  .sbar { position: absolute; top: 15px; left: 28px; right: 26px; display: flex; justify-content: space-between; font: 600 13.5px -apple-system, system-ui; }
+  .sbar .bat { width: 22px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; }
+  .sbar .bat::after { content: ''; position: absolute; inset: 1.5px 5px 1.5px 1.5px; background: currentColor; border-radius: 1px; }
+  .screen { position: absolute; inset: 0; padding: 52px 18px 24px; display: flex; flex-direction: column; }
+
+  .ctl { border: var(--bw) solid var(--ink); box-shadow: var(--sh) var(--sh) 0 var(--ink); border-radius: 12px; background: var(--card); color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px; font: 900 12px/1 'Archivo'; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+  .ctl.lime { background: var(--lime); color: #141414; }
+  .ctl.ghost { box-shadow: none; }
+  .ico { width: 18px; height: 18px; flex: none; }
+  .ico * { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .back { width: 38px; height: 38px; padding: 0; }
+  .topbar { display: flex; align-items: center; gap: 12px; }
+  .topbar .t { flex: 1; min-width: 0; }
+  .topbar .t b { display: block; font: 400 20px/1.05 'Archivo Black'; text-transform: uppercase; letter-spacing: -.01em; }
+  .topbar .t span { font: 700 11px 'Archivo'; color: var(--soft); letter-spacing: .02em; }
+  .label { font: 900 10.5px 'Archivo'; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); margin: 18px 0 9px; }
+  .card { background: var(--card); border: var(--bw) solid var(--ink); border-radius: 18px; box-shadow: 4px 4px 0 var(--ink); }
+  .av { width: 30px; height: 30px; border-radius: 50%; border: var(--bw) solid var(--ink); display: flex; align-items: center; justify-content: center;
+    font: 400 12.5px 'Archivo Black'; color: #141414; flex: none; }
+
+  /* ---------- chat ---------- */
+  .msgs { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 9px; padding: 10px 0 12px; overflow: hidden; }
+  .sys { align-self: center; display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 10px;
+    border: var(--bw) solid var(--ink); font: 800 10.5px 'Archivo'; text-transform: uppercase; letter-spacing: .04em; }
+  .sys.beacon { background: var(--pink); color: #141414; }
+  .sys.ping { background: var(--card); }
+  .sys small { font: 700 10px 'Archivo'; opacity: .65; letter-spacing: 0; }
+  .m { max-width: 78%; display: flex; flex-direction: column; }
+  .m .who { font: 900 10px 'Archivo'; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 4px 2px; display: flex; align-items: center; gap: 5px; }
+  .m .who i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink); }
+  .bub { padding: 9px 12px; border: var(--bw) solid var(--ink); border-radius: 14px 14px 14px 4px; background: var(--card); font: 600 13.5px/1.35 'Archivo'; }
+  .m.me { align-self: flex-end; align-items: flex-end; }
+  .m.me .bub { background: var(--lime); color: #141414; border-radius: 14px 14px 4px 14px; box-shadow: 3px 3px 0 var(--ink); }
+  .meta { font: 700 10px 'Archivo'; color: var(--soft); margin: 4px 2px 0; display: flex; align-items: center; gap: 4px; }
+  .tick { display: inline-flex; }
+  .photo { width: 168px; height: 118px; border: var(--bw) solid var(--ink); border-radius: 14px 14px 14px 4px; overflow: hidden; position: relative;
+    background: linear-gradient(160deg, #ff8f3a 0%, #ff4fa0 45%, #4a2cff 100%); }
+  .photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: linear-gradient(transparent, rgba(0,0,0,.35)); }
+  .photo .stage { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 120px; height: 34px; background: #141414; border-radius: 6px 6px 0 0; }
+  .photo .light { position: absolute; top: -6px; width: 0; height: 0; border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 90px solid rgba(255,255,255,.28); }
+  .composer { display: flex; gap: 9px; align-items: center; }
+  .composer .plus { width: 46px; height: 46px; padding: 0; }
+  .field { flex: 1; height: 46px; border: var(--bw) solid var(--ink); border-radius: 12px; background: var(--card); display: flex; align-items: center; padding: 0 13px;
+    font: 600 13.5px 'Archivo'; color: var(--soft); }
+  .composer .send { height: 46px; padding: 0 14px; }
+
+  /* ---------- group ---------- */
+  .invite { height: 52px; width: 100%; font-size: 13.5px; }
+  .req { padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--pink); color: #141414; border-color: var(--ink); }
+  .req .top { display: flex; align-items: center; gap: 10px; }
+  .req b { font: 900 13px 'Archivo'; text-transform: uppercase; display: block; }
+  .req span { font: 700 11px 'Archivo'; opacity: .75; }
+  .req .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .req .ctl { height: 40px; --ink: #141414; }
+  .req .ctl.ok { background: #141414; color: var(--lime); }
+  .req .ctl.no { background: #fff; color: #141414; }
+  .people { padding: 2px 13px; }
+  .person { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-bottom: 1.5px solid var(--hair); }
+  .person:last-child { border-bottom: 0; }
+  .person .nm { flex: 1; min-width: 0; }
+  .person .nm b { display: block; font: 900 13px 'Archivo'; text-transform: uppercase; letter-spacing: .02em; }
+  .person .nm span { font: 700 11px 'Archivo'; color: var(--soft); }
+  .person .d { text-align: right; font: 400 15px/1 'Archivo Black'; }
+  .person .d small { display: block; font: 800 9.5px 'Archivo'; color: var(--soft); margin-top: 3px; letter-spacing: .04em; }
+  .person.stale { opacity: .5; }
+  .tag { font: 900 9px 'Archivo'; letter-spacing: .08em; padding: 2px 5px; border: 1.5px solid var(--ink); border-radius: 5px; margin-left: 5px; vertical-align: 1px; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; border: var(--bw) solid var(--ink); position: relative; }
+  .sw.taken { opacity: .25; }
+  .sw.mine { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
+  .two .ctl { height: 46px; }
+  .leave { margin-top: 12px; text-align: center; font: 900 11px 'Archivo'; letter-spacing: .1em; text-transform: uppercase; color: var(--red); }
+
+  /* ---------- find ---------- */
+  .find-hero { margin-top: 16px; padding: 18px 16px 16px; text-align: center; position: relative; overflow: hidden; }
+  .find-hero .state { display: inline-block; font: 900 11px 'Archivo'; letter-spacing: .14em; text-transform: uppercase; padding: 5px 9px;
+    border: var(--bw) solid var(--ink); border-radius: 8px; background: #ff6a3d; color: #141414; }
+  .find-hero .range { font: 400 62px/1 'Archivo Black'; letter-spacing: -.03em; margin-top: 14px; }
+  .find-hero .range small { font: 400 22px 'Archivo Black'; }
+  .find-hero .cap2 { font: 700 12px 'Archivo'; color: var(--soft); margin-top: 6px; }
+  .meter { margin-top: 16px; display: flex; gap: 4px; height: 44px; align-items: flex-end; }
+  .meter i { flex: 1; border: 1.5px solid var(--ink); border-radius: 4px; }
+  .meter-lbl { display: flex; justify-content: space-between; font: 900 9.5px 'Archivo'; letter-spacing: .1em; color: var(--soft); margin-top: 6px; }
+  .trend { margin-top: 14px; display: flex; align-items: center; gap: 12px; padding: 12px 13px; }
+  .trend .arr { width: 38px; height: 38px; border-radius: 10px; border: var(--bw) solid var(--ink); background: var(--lime); display: flex; align-items: center; justify-content: center; flex: none; }
+  .trend b { display: block; font: 900 13px 'Archivo'; text-transform: uppercase; }
+  .trend span { font: 700 11px 'Archivo'; color: var(--soft); }
+  .hint { margin-top: 12px; font: 600 11.5px/1.45 'Archivo'; color: var(--soft); text-align: center; padding: 0 8px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
+  .three .ctl { height: 46px; }
+  .three .wide { grid-column: 1 / -1; height: 54px; font-size: 14px; letter-spacing: .08em; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const I = {
+  back: '<svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  dots: '<svg class="ico" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" style="fill:currentColor"/><circle cx="12" cy="12" r="1.2" style="fill:currentColor"/><circle cx="19" cy="12" r="1.2" style="fill:currentColor"/></svg>',
+  plus: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  send: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 12l16-7-6 16-3-7z"/></svg>',
+  qr: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>',
+  scan: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8"/></svg>',
+  bell: '<svg class="ico" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>',
+  chat: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 5.5h16v10.5H10l-6 4.5z"/></svg>',
+  beacon: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4" style="fill:currentColor"/><path d="M7.2 7.2a6.8 6.8 0 0 0 0 9.6M16.8 7.2a6.8 6.8 0 0 1 0 9.6M4.2 4.2a11 11 0 0 0 0 15.6M19.8 4.2a11 11 0 0 1 0 15.6"/></svg>',
+  up: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 4l7 9h-4.5v7h-5v-7H5z" fill="#141414"/></svg>',
+  ticks: '<svg width="16" height="10" viewBox="0 0 16 10"><path d="M1 5l3 3 5-7M7 8l1 0 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+const shell = (mode, body) => `<div class="phone band ${mode}"><div class="island"></div><div class="sbar"><span>9:41</span><span class="bat"></span></div><div class="screen">${body}</div></div>`;
+const topBar = (title, sub, right = I.dots) => `<div class="topbar"><span class="ctl back">${I.back}</span><div class="t"><b>${title}</b><span>${sub}</span></div><span class="ctl back ghost" style="border-color:transparent">${right}</span></div>`;
+
+const chat = mode => shell(mode, `
+  ${topBar('Pit Crew', '4 of you · 3 in range')}
+  <div class="msgs">
+    <div class="sys ping">Kabir pinged you <small>· 9:12</small></div>
+    <div class="m"><div class="who"><i style="background:#ffb81f"></i>Zoya</div><div class="bub">front left, near the speakers. way too loud lol</div><div class="meta">9:14</div></div>
+    <div class="m"><div class="who"><i style="background:#ff5cb8"></i>Riya</div><div class="photo"><span class="light" style="left:22px"></span><span class="light" style="left:96px"></span><span class="stage"></span></div><div class="meta">9:20</div></div>
+    <div class="sys beacon">${I.beacon.replace('class="ico"', 'class="ico" style="width:14px;height:14px"')}Riya wants the crew <small>· 40 m NE</small></div>
+    <div class="m me"><div class="bub">on my way, 2 min</div><div class="meta">9:22 · <span class="tick">${I.ticks}</span> 2 of 3</div></div>
+    <div class="m me"><div class="bub">kabir where are you??</div><div class="meta">9:23 · waiting for Kabir</div></div>
+  </div>
+  <div class="composer"><span class="ctl plus">${I.plus}</span><div class="field">Message the crew</div><span class="ctl lime send">${I.send}</span></div>`);
+
+const group = mode => shell(mode, `
+  ${topBar('Pit Crew', 'You made this · since Friday')}
+  <div style="margin-top:16px"><span class="ctl lime invite">${I.qr}Invite to the crew</span></div>
+  <div class="label">Wants in · 1</div>
+  <div class="card req">
+    <div class="top"><span class="av" style="background:#8fe9ff">A</span><div><b>Aarav</b><span>Asked 30 s ago · stay close till they're in</span></div></div>
+    <div class="btns"><span class="ctl ok">Let them in</span><span class="ctl no">Not now</span></div>
+  </div>
+  <div class="label">Crew · 4</div>
+  <div class="card people">
+    <div class="person"><span class="av" style="background:#ff5cb8">R</span><div class="nm"><b>Riya</b><span>Heard just now</span></div><div class="d">40m<small>NE</small></div></div>
+    <div class="person"><span class="av" style="background:#ffb81f">Z</span><div class="nm"><b>Zoya<span class="tag">LOC OFF</span></b><span>Heard 1 min ago</span></div><div class="d">—<small>HIDDEN</small></div></div>
+    <div class="person stale"><span class="av" style="background:#3150ff;color:#fff">K</span><div class="nm"><b>Kabir</b><span>Last heard 4 min ago</span></div><div class="d">130m<small>W · OLD</small></div></div>
+  </div>
+  <div class="label">Your colour here</div>
+  <div class="swatches">${['#c8ff1a', '#ff5cb8', '#ffb81f', '#3150ff', '#8fe9ff', '#ff6a3d', '#a970ff', '#ffffff'].map((c, i) => `<span class="sw ${i === 0 ? 'mine' : ''} ${[1, 2, 3].includes(i) ? 'taken' : ''}" style="background:${c}"></span>`).join('')}</div>
+  <div class="two"><span class="ctl">${I.scan}Add by code</span><span class="ctl">${I.bell}Ping all</span></div>
+  <div class="leave">Leave crew</div>`);
+
+const meter = mode => {
+  const cols = ['#3150ff', '#3150ff', '#8fe9ff', '#8fe9ff', '#ffb81f', '#ffb81f', '#ff6a3d', '#ff6a3d', '#ff2f4e', '#ff2f4e'];
+  return `<div class="meter">${cols.map((c, i) => `<i style="height:${30 + i * 7}%;background:${i < 7 ? c : 'transparent'};${i >= 7 ? 'opacity:.35' : ''}"></i>`).join('')}</div>
+    <div class="meter-lbl"><span>COLD</span><span>HOT</span></div>`;
+};
+const find = mode => shell(mode, `
+  ${topBar('Find Riya', 'Bluetooth · live')}
+  <div class="card find-hero">
+    <span class="state">Getting warm</span>
+    <div class="range">5–10<small> m</small></div>
+    <div class="cap2">Rough range from her phone's signal</div>
+    ${meter(mode)}
+  </div>
+  <div class="card trend"><span class="arr">${I.up}</span><div><b>Warmer</b><span>Keep going this way · updated 1 s ago</span></div></div>
+  <div class="hint">Bodies and walls block Bluetooth, so the range jumps around. Walk slowly and watch which way it moves.</div>
+  <div class="three"><span class="ctl">${I.chat}Chat</span><span class="ctl">${I.back.replace('M15 5l-7 7 7 7', 'M12 3v18M3 12h18')}Radar</span><span class="ctl lime wide">${I.bell}Ping her phone</span></div>`);
+
+const S = [
+  ['Chat', 'Your messages are lime with a hard shadow, everyone else is a flat card with their colour dot. Beacon and ping show up as small stickers in the thread. Delivery is spelled out ("2 of 3", "waiting for Kabir") instead of ticks you have to decode.', chat],
+  ['Group', 'Join requests are a pink card you can\'t miss. Members show distance and freshness on the right; old positions fade. Your colour is a row of swatches, taken ones dimmed.', group],
+  ['Find', 'Hot / cold with Bluetooth: a big honest range ("5–10 m", never one exact number), a heat meter, and a warmer / colder card. The tip under it says why it jumps.', find],
+];
+document.getElementById('root').innerHTML = S.map(([name, note, fn], i) => `
+  <section class="sec"><h2><span class="n">${i + 1}</span>${name}</h2><p>${note}</p>
+    <div class="pair"><div><div class="cap">DARK</div>${fn('dark')}</div><div><div class="cap">LIGHT</div>${fn('light')}</div></div>
+  </section>`).join('');
+</script>
+</body>
+</html>
