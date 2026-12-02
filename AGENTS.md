@@ -30,11 +30,19 @@ Flare is a React Native mobile app concept for offline friend finding at crowded
 - Stack: `react-native-nitro-geolocation` (GPS + compass), `react-native-data-scanner` (QR), `react-native-mmkv`, `react-native-svg`, `react-native-qrcode-svg`, React Navigation. No Expo.
 - Home is radar-first (active group). Groups list, group details, chat, find (Bluetooth hot/cold), meeting point (SDK DataStore), status screens.
 - Transports: BLE + Wi-Fi Direct (`autoAccept`, `fastLink: 'requestedOnly'`). `advertiseNodeHash` is an Android opt-in toggle on the Status screen (privacy cost).
-- Tested on one Android phone (Nothing `eeb57179`) and the iOS simulator (no Bluetooth/compass there). Phone ↔ simulator link over the same Wi-Fi (SDK LAN carrier, Bonjour) verified: group join via `flare://` link + approve, group chat both ways with delivery, location sharing, pause/resume. Still untested: BLE/Wi-Fi Direct between real phones, photos, rssi, meet/event-map sync, background receipt.
+- Tested on one Android phone (Nothing `eeb57179`) and the iOS simulator (no Bluetooth/compass there). Phone ↔ simulator link over the same Wi-Fi (SDK LAN carrier, Bonjour) verified: group join via `flare://` link + approve, group chat both ways with delivery, location sharing, pause/resume. Nothing ↔ Realme (Android 13, no SIM) over real BLE: personal-QR admin add, chat both ways, location, pings with system notifications. Still untested: Wi-Fi Direct between real phones, photos, rssi, meet/event-map sync, background receipt.
 - `flare://` links open the app (Android intent filter, iOS URL type) and go through `src/services/codes.ts`, the same path as a scanned QR. On the simulator: `xcrun simctl openurl <udid> 'flare://join?...'`.
 - Background location ("pocket mode") uses the nitro-geolocation foreground service when "Allow all the time" is granted. Location sharing can be paused from Home (sends `loc_off`).
 - `FlareNative` (Android `FlareNativeModule.kt`, iOS `ios/Flare/FlareNative.m`): battery state for the SDK and writing images to private files for the map.
 - Mesh service tests in `__tests__/mesh.test.ts` mock the SDK; `__mocks__/` holds in-memory MMKV and notification mocks.
+
+## TODO
+
+- Crew code: short, expiring code (e.g. `K7Q-42M`) to join without a camera. The joiner asks nearby peers over the mesh who owns the code; the admin's phone answers with its invite, then the normal join request + admin approval. Rate-limit guesses. Check how the SDK can reach not-yet-known peers first.
+- Radar: the MEET label gets clipped under your own marker when the meeting point is very close.
+- Radar: a friend right next to you sits under your own marker and can't be tapped.
+- UWB ranging (cm-level distance/direction) on phones that have it; needs a UWB phone to test.
+- Mesh SDK 0.34 BLE bug: after a peer rotates its Bluetooth address, the dead server link is kept and the new link closed as "duplicate", so nothing gets through. `lib/bleWatchdog.ts` restarts the BLE transport; report upstream.
 
 ## Dev Workflow
 

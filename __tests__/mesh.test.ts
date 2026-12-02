@@ -4,6 +4,7 @@
  * registers with `protocol.on`, the same path the real SDK uses.
  */
 import { Vibration } from 'react-native';
+import notifee from 'react-native-notify-kit';
 import { encodeDirect, encodeGroup } from '../src/protocol/envelope';
 import { buildGroupLink, buildPersonLink } from '../src/protocol/links';
 import {
@@ -293,16 +294,26 @@ describe('group messages', () => {
   });
 
   it('only alerts on pings meant for us', async () => {
+    const shown = notifee.displayNotification as jest.Mock;
+    shown.mockClear();
     await groupMessage(
       BOB,
       encodeGroup({ k: 'ping', id: 'p1', to: 'off1someone', ts: 1 }),
     );
-    expect(useRuntime.getState().alerts).toEqual([]);
+    await flush();
+    expect(shown).not.toHaveBeenCalled();
     await groupMessage(
       BOB,
       encodeGroup({ k: 'ping', id: 'p2', to: ME, ts: 2 }),
     );
-    expect(useRuntime.getState().alerts).toHaveLength(1);
+    await flush();
+    // A ping always goes to the phone's notifications, even with Flare open.
+    expect(shown).toHaveBeenCalledTimes(1);
+    expect(shown.mock.calls[0][0]).toMatchObject({
+      id: `ping:${BOB}`,
+      title: expect.stringMatching(/pinged you/),
+    });
+    expect(useRuntime.getState().alerts).toEqual([]);
   });
 
   it('gives up our color when a lower address picked it too', async () => {
@@ -345,12 +356,13 @@ describe('beacon', () => {
       encodeGroup({ k: 'beacon', id: 'b1', active: true, loc: spot, ts }),
     );
     expect(beacon()).toMatchObject({ id: 'b1', by: BOB, lat: spot.lat });
-    expect(useRuntime.getState().alerts).toEqual([
+    await flush();
+    expect(notifee.displayNotification).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        key: `beacon:${G}`,
+        id: `beacon:${G}`,
         body: expect.stringMatching(/100 m N$/),
       }),
-    ]);
+    );
     expect(messagesIn()[0]).toMatchObject({ kind: 'beacon' });
   });
 

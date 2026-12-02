@@ -28,8 +28,17 @@ function Banner({ alert }: { alert: Alert }) {
   const dismiss = useRuntime(s => s.dismissAlert);
   const danger = alert.tone === 'danger';
   const beacon = alert.key?.startsWith('beacon:') ?? false;
-  const bg = danger ? palette.red : beacon ? palette.pink : theme.surface;
-  const fg = danger ? '#FFFFFF' : beacon ? palette.ink : theme.text;
+  const ping = alert.key?.startsWith('ping:') ?? false;
+  const bg = danger
+    ? palette.red
+    : beacon
+    ? palette.pink
+    : ping
+    ? palette.lime
+    : theme.surface;
+  const fg = danger ? '#FFFFFF' : beacon || ping ? palette.ink : theme.text;
+  // Plain banners use the theme ink, so they keep an edge in dark mode.
+  const edge = danger || beacon || ping ? palette.ink : theme.ink;
 
   useEffect(() => {
     if (danger) {
@@ -65,16 +74,16 @@ function Banner({ alert }: { alert: Alert }) {
         onPress={open}
         style={[
           styles.banner,
-          { backgroundColor: bg, borderColor: palette.ink },
-          hardShadow(palette.ink, 4),
+          { backgroundColor: bg, borderColor: edge },
+          hardShadow(edge, 4),
         ]}
       >
-        {beacon || danger ? (
+        {beacon || danger || ping ? (
           <View style={styles.badge}>
             <Icon
               name={beacon ? 'beacon' : 'bell'}
               size={18}
-              color={beacon ? palette.pink : palette.red}
+              color={beacon ? palette.pink : ping ? palette.lime : palette.red}
             />
           </View>
         ) : null}

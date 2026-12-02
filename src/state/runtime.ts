@@ -48,6 +48,8 @@ type RuntimeState = {
 
   position?: LocationFix;
   locationStatus: 'idle' | 'waiting' | 'ok' | 'denied' | 'off' | 'error';
+  /** When we started waiting for the first fix (for "step outside" advice). */
+  locationWaitSince?: number;
   heading?: HeadingReading;
   headingAvailable: boolean;
   /** "Allow all the time" granted, so location keeps sharing in a pocket. */

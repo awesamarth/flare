@@ -81,7 +81,11 @@ export async function handleBackgroundEvent(event: Event) {
   handleEvent(event);
 }
 
-/** Show a system notification, only when the app isn't in the foreground. */
+/**
+ * Show a system notification. Normally only when the app isn't in the
+ * foreground; `always` is for pings, Beacon and SOS, which must get the
+ * phone's attention even with Flare open. Resolves true if it was shown.
+ */
 export async function notifySystem(
   title: string,
   body: string,
@@ -89,9 +93,10 @@ export async function notifySystem(
   target?: NotifyTarget,
   /** Replaces an earlier notification with the same key. */
   key?: string,
-) {
-  if (AppState.currentState === 'active') {
-    return;
+  always = false,
+): Promise<boolean> {
+  if (!always && AppState.currentState === 'active') {
+    return false;
   }
   await ready;
   const data: Record<string, string> = {};
@@ -121,7 +126,9 @@ export async function notifySystem(
         sound: 'default',
       },
     });
+    return true;
   } catch (error) {
     console.warn('[flare] notification failed', error);
+    return false;
   }
 }

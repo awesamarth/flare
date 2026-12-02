@@ -51,6 +51,7 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const meshStatus = useRuntime(s => s.meshStatus);
   const position = useRuntime(s => s.position);
   const locationStatus = useRuntime(s => s.locationStatus);
+  const locationWaitSince = useRuntime(s => s.locationWaitSince);
   const heading = useRuntime(s => s.heading);
   const headingAvailable = useRuntime(s => s.headingAvailable);
   const proximity = useRuntime(s => s.proximity);
@@ -120,10 +121,17 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const bleRange = isFresh(selectedProx, now)
     ? rssiToRange(selectedProx.rssi)
     : undefined;
-  // Bluetooth wins when GPS can't resolve the distance (error bigger than it).
+  // Bluetooth wins when GPS can't resolve the distance (error bigger than
+  // it) or claims they're farther than Bluetooth could possibly hear.
   const preferBle =
     !!bleRange &&
-    (!selectedLocated || selectedLocated.accuracy > selectedLocated.distance);
+    (!selectedLocated ||
+      !!selectedLocated.ble ||
+      selectedLocated.accuracy > selectedLocated.distance);
+  const nameOf = (address: string) =>
+    address === myAddress
+      ? 'you'
+      : group?.members[address]?.name ?? shortAddress(address);
 
   const run = async (key: string, task: () => Promise<unknown>) => {
     setBusy(key);
@@ -181,18 +189,29 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
       };
     }
     if (locationStatus === 'off') {
-      return { text: 'Turn on location', warn: true };
+      return { text: 'Phone location is off · turn it on', warn: true };
     }
     if (!position) {
-      return {
-        text: 'Finding GPS…',
-        warn: false,
-      };
+      // A first fix with no signal can take minutes, and may never come
+      // indoors. Say what helps instead of spinning forever.
+      const slow =
+        locationWaitSince !== undefined && now - locationWaitSince > 45_000;
+      return slow
+        ? { text: 'No GPS yet · try open sky', warn: true }
+        : { text: 'Finding GPS…', warn: false };
     }
     if (headingAvailable && heading?.quality === 'poor') {
       return {
         text: 'Compass: wave in a figure 8',
         warn: true,
+      };
+    }
+    if (position.near) {
+      return {
+        text: `GPS weak · using ${nameOf(position.near)}'s ±${Math.round(
+          position.acc,
+        )} m`,
+        warn: false,
       };
     }
     const stale = now - position.ts > 60_000;
@@ -467,7 +486,17 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
                   style={[type.meta(12), styles.sub, { color: theme.muted }]}
                   numberOfLines={1}
                 >
-                  {selectedLocated && useHeading && heading
+                  {selectedLocated?.ble
+                    ? selectedLocated.ble.high <= 3
+                      ? 'Right next to you'
+                      : 'Close by · Find shows the way'
+                    : selectedMember.loc?.near
+                    ? selectedMember.loc.near === myAddress
+                      ? 'Weak GPS · placed by yours'
+                      : `Weak GPS · placed by ${nameOf(
+                          selectedMember.loc.near,
+                        )}'s`
+                    : selectedLocated && useHeading && heading
                     ? relativeDirection(selectedLocated.bearing - heading.deg)
                     : selectedMember.loc
                     ? 'On the radar'
@@ -501,7 +530,9 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
                 theme={theme}
                 label="Direction"
                 value={
-                  selectedLocated
+                  selectedLocated?.ble
+                    ? 'Close by'
+                    : selectedLocated
                     ? `${compassPoint(selectedLocated.bearing)} ${
                         Math.round(selectedLocated.bearing) % 360
                       }°`
@@ -755,6 +786,9 @@ function Metric({
   );
 }
 
+const SHEET_TOP = 48;
+const SHEET_ROW = 56;
+
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 18 },
   flex: { flex: 1, minWidth: 0 },
@@ -813,14 +847,22 @@ const styles = StyleSheet.create({
   },
   liveDot: { width: 7, height: 7, borderRadius: 4 },
   sheet: { borderRadius: 20 },
-  sheetTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // Both sheet variants (crew / tapped friend) are the same height, so
+  // tapping a dot never resizes the radar above.
+  sheetTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    height: SHEET_TOP,
+  },
   sub: { marginTop: 4 },
   distanceBlock: { alignItems: 'flex-end' },
   metrics: {
     flexDirection: 'row',
-    marginTop: 14,
-    paddingTop: 12,
+    marginTop: 12,
+    paddingTop: 10,
     borderTopWidth: 1.5,
+    height: SHEET_ROW,
   },
   metric: { flex: 1 },
   metricValue: { marginTop: 4 },
@@ -829,8 +871,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     marginTop: 12,
-    paddingTop: 11,
+    paddingTop: 10,
     borderTopWidth: 1.5,
+    height: SHEET_ROW,
   },
   diamond: {
     width: 11,

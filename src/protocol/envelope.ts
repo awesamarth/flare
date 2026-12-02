@@ -16,6 +16,11 @@ export type LocationFix = {
   acc: number;
   /** When the fix was taken (sender clock, ms). */
   ts: number;
+  /**
+   * Set when the sender had no good GPS and borrowed this from a friend
+   * in Bluetooth range: that friend's address.
+   */
+  near?: string;
 };
 
 export type GroupPayload =
@@ -112,7 +117,9 @@ function decodeFix(raw: Raw): LocationFix | null {
     Math.abs(lon) <= 180 &&
     acc >= 0
   ) {
-    return { lat, lon, acc, ts };
+    return isStr(raw.near, 128)
+      ? { lat, lon, acc, ts, near: raw.near }
+      : { lat, lon, acc, ts };
   }
   return null;
 }

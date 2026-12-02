@@ -1,4 +1,4 @@
-import { Platform, Vibration } from 'react-native';
+import { AppState, Platform, Vibration } from 'react-native';
 import {
   ContentType,
   MessagePriority,
@@ -18,6 +18,7 @@ import {
   formatDistance,
 } from '../lib/geo';
 import { putMedia } from '../lib/media';
+import { BleWatchdog, isStallDiagnostic } from '../lib/bleWatchdog';
 import { RssiSmoother } from '../lib/proximity';
 import { shortAddress, makeId } from '../lib/time';
 import {
@@ -83,6 +84,8 @@ const lastProximityPush = new Map<string, number>();
 let protocol: OfflineProtocol | null = null;
 let starting: Promise<void> | null = null;
 let syncTimer: ReturnType<typeof setInterval> | null = null;
+let watchdog: BleWatchdog | null = null;
+let watchdogTimer: ReturnType<typeof setInterval> | null = null;
 let activeConversation: ConversationId | null = null;
 
 const announceTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -184,6 +187,10 @@ export function startMesh(): Promise<void> {
         syncGroupsFromMesh().catch(() => {});
       }, 30_000);
     }
+    watchdog = new BleWatchdog(Date.now());
+    watchdogTimer ??= setInterval(() => {
+      checkBleLinks().catch(() => {});
+    }, 15_000);
   })()
     .catch(error => {
       runtime().set({ meshStatus: 'error', meshError: errorMessage(error) });
@@ -203,6 +210,11 @@ export async function stopMesh(): Promise<void> {
     clearInterval(syncTimer);
     syncTimer = null;
   }
+  if (watchdogTimer) {
+    clearInterval(watchdogTimer);
+    watchdogTimer = null;
+  }
+  watchdog = null;
   for (const timer of announceTimers.values()) {
     clearTimeout(timer);
   }
@@ -244,7 +256,48 @@ function on<K extends ProtocolEvent['type']>(
   });
 }
 
+/**
+ * Restart Bluetooth when a nearby peer's link is wedged: it's still heard
+ * advertising, but nothing has come from it for over a minute and our sends
+ * to it keep stalling. See lib/bleWatchdog.
+ */
+async function checkBleLinks() {
+  if (!protocol || !watchdog || !isMeshRunning()) {
+    return;
+  }
+  const now = Date.now();
+  const ble = Object.values(runtime().neighbors)
+    .filter(n => /ble/i.test(n.transport))
+    .map(n => n.id);
+  const wedged = watchdog.check(ble, now);
+  if (wedged.length === 0) {
+    return;
+  }
+  watchdog.kicked(now);
+  console.warn('[flare] Bluetooth link stuck, restarting BLE', wedged);
+  const p = protocol;
+  await p.disableTransport('ble').catch(() => {});
+  await new Promise<void>(resolve => setTimeout(() => resolve(), 1500));
+  if (protocol === p && isMeshRunning()) {
+    await p
+      .enableTransport('ble')
+      .catch(error => console.warn('[flare] BLE restart failed', error));
+  }
+}
+
 function attachListeners(p: OfflineProtocol) {
+  // Feed the stuck-link watchdog (needs the SDK's own diagnostics).
+  on(p, 'diagnostic', event => {
+    const now = Date.now();
+    if (isStallDiagnostic(event.message)) {
+      watchdog?.stalled(now);
+    } else if (event.message === 'Fragment received from BLE') {
+      const sender = event.context?.senderId;
+      if (typeof sender === 'string') {
+        watchdog?.heard(sender, now);
+      }
+    }
+  });
   if (__DEV__) {
     // SDK transport logs (LAN dials, streams, Wi-Fi Direct). Debug level is
     // per-BLE-advert noise, so it's left out.
@@ -414,9 +467,36 @@ function alert(
   target?: { groupId?: string; address?: string },
   key?: string,
 ) {
-  runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
-  notifySystem(title, body, tone, target, key).catch(() => {});
-  Vibration.vibrate(tone === 'danger' ? [0, 500, 200, 500, 200, 500] : 250);
+  // Pings, Beacon and SOS always reach the phone's notifications (sound,
+  // shade), even with Flare open. Everything else stays in-app while open.
+  const urgent = !!key && /^(ping|beacon|sos):/.test(key);
+  const sos = tone === 'danger';
+  const inApp = () => {
+    runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
+    Vibration.vibrate(sos ? [0, 500, 200, 500, 200, 500] : 250);
+  };
+  if (!urgent) {
+    if (AppState.currentState === 'active') {
+      inApp(); // no system notification while open
+    } else {
+      // The notification buzzes; a second Vibration here would double it.
+      runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
+      notifySystem(title, body, tone, target, key).catch(() => {});
+    }
+    return;
+  }
+  // SOS keeps its red banner on screen as well; ping/Beacon use only the
+  // system notification so they don't show twice.
+  if (sos || (key?.startsWith('sos:') ?? false)) {
+    runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
+  }
+  notifySystem(title, body, tone, target, key, true)
+    .then(shown => {
+      if (!shown) {
+        inApp(); // e.g. notifications turned off: fall back to the banner
+      }
+    })
+    .catch(inApp);
 }
 
 /** Never trust a remote timestamp from the future. */
@@ -446,6 +526,7 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
   if (!sender || sender === me()) {
     return;
   }
+  watchdog?.heard(sender, Date.now());
   const payload = decodeGroup(event.content);
   if (!payload) {
     return;
@@ -494,7 +575,13 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
       }
       if (!member?.loc || ts > member.loc.ts) {
         groups.updateMember(groupId, sender, {
-          loc: { lat: payload.lat, lon: payload.lon, acc: payload.acc, ts },
+          loc: {
+            lat: payload.lat,
+            lon: payload.lon,
+            acc: payload.acc,
+            ts,
+            ...(payload.near ? { near: payload.near } : null),
+          },
           locPausedAt: undefined,
         });
       }
@@ -538,9 +625,14 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
         },
         activeConversation !== conv,
       );
-      alert(`${name} pinged you`, groups.groups[groupId]?.name ?? '', 'info', {
-        groupId,
-      });
+      alert(
+        `${name} pinged you`,
+        groups.groups[groupId]?.name ?? '',
+        'info',
+        { groupId },
+        // Repeat pings from one friend replace each other.
+        `ping:${sender}`,
+      );
       break;
     }
 
@@ -681,6 +773,7 @@ async function handleDirectMessage(event: MessageReceivedEvent) {
   if (!sender || sender === me()) {
     return;
   }
+  watchdog?.heard(sender, Date.now());
   const payload = decodeDirect(event.content);
   if (!payload) {
     return;
@@ -712,7 +805,13 @@ async function handleDirectMessage(event: MessageReceivedEvent) {
     }
 
     case 'ping':
-      alert(`${nameFor(sender)} pinged you`, '', 'info', { address: sender });
+      alert(
+        `${nameFor(sender)} pinged you`,
+        '',
+        'info',
+        { address: sender },
+        `ping:${sender}`,
+      );
       break;
 
     case 'join_req': {

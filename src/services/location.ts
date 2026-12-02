@@ -5,6 +5,7 @@ import {
   unwatch,
   watchHeading,
   watchPosition,
+  watchProviderStatus,
   type GeolocationResponse,
   type Heading,
   type LocationError,
@@ -18,9 +19,11 @@ import {
   stopBackgroundLocation,
   type BackgroundSubscription,
 } from 'react-native-nitro-geolocation/background';
+import { borrowedFix, chooseFix, type FriendFix } from '../lib/borrow';
 import { distanceMeters, normalizeDeg } from '../lib/geo';
 import type { LocationFix } from '../protocol/envelope';
 import { useRuntime, type HeadingQuality } from '../state/runtime';
+import { useGroups } from '../state/groups';
 import { useProfile } from '../state/profile';
 import { broadcastLocation, broadcastLocationOff } from './mesh';
 
@@ -32,8 +35,11 @@ const TICK_MS = 5_000;
 
 let positionToken: string | null = null;
 let headingToken: string | null = null;
+let providerToken: string | null = null;
 let tick: ReturnType<typeof setInterval> | null = null;
 let lastSent: { fix: LocationFix; at: number } | null = null;
+/** Our own latest GPS fix (position may be a borrowed one instead). */
+let lastGps: LocationFix | undefined;
 let smoothedHeading: number | null = null;
 let appStateSub: NativeEventSubscription | null = null;
 let backgroundSub: BackgroundSubscription | null = null;
@@ -56,7 +62,20 @@ export async function startLocation() {
     runtime().set({ locationStatus: 'denied' });
     return;
   }
-  runtime().set({ locationStatus: 'waiting' });
+  runtime().set({ locationStatus: 'waiting', locationWaitSince: Date.now() });
+
+  // System location switch: say "turn it on" instead of waiting forever.
+  providerToken = watchProviderStatus(provider => {
+    const current = runtime().locationStatus;
+    if (!provider.locationServicesEnabled) {
+      runtime().set({ locationStatus: 'off' });
+    } else if (current === 'off') {
+      runtime().set({
+        locationStatus: 'waiting',
+        locationWaitSince: Date.now(),
+      });
+    }
+  });
 
   positionToken = watchPosition(onPosition, onPositionError, {
     accuracy: { android: 'high', ios: 'best' },
@@ -73,7 +92,10 @@ export async function startLocation() {
     { headingFilter: 1 },
   );
 
-  tick = setInterval(maybeShare, TICK_MS);
+  tick = setInterval(() => {
+    applyFix();
+    maybeShare();
+  }, TICK_MS);
 
   // Phone in a pocket: keep sharing via a location foreground service.
   appStateSub ??= AppState.addEventListener('change', state => {
@@ -173,6 +195,10 @@ export function stopLocation() {
     unwatch(headingToken);
     headingToken = null;
   }
+  if (providerToken) {
+    unwatch(providerToken);
+    providerToken = null;
+  }
   if (tick) {
     clearInterval(tick);
     tick = null;
@@ -197,8 +223,44 @@ function onPosition(position: GeolocationResponse) {
     acc: Math.max(1, position.coords.accuracy ?? 999),
     ts,
   };
-  runtime().set({ position: fix, locationStatus: 'ok' });
+  lastGps = fix;
+  runtime().set({ locationStatus: 'ok' });
+  applyFix();
   maybeShare();
+}
+
+/**
+ * Pick our position: own GPS, or a friend's fix borrowed over Bluetooth when
+ * ours is missing or worse (indoors, cold start). See lib/borrow.
+ */
+function applyFix() {
+  const now = Date.now();
+  const friends: FriendFix[] = [];
+  for (const group of Object.values(useGroups.getState().groups)) {
+    for (const member of Object.values(group.members)) {
+      if (member.loc) {
+        friends.push({ address: member.address, loc: member.loc });
+      }
+    }
+  }
+  const next = chooseFix(
+    lastGps,
+    borrowedFix(friends, runtime().proximity, now),
+    now,
+  );
+  const current = runtime().position;
+  if (
+    next &&
+    (!current ||
+      next.lat !== current.lat ||
+      next.lon !== current.lon ||
+      next.acc !== current.acc ||
+      next.near !== current.near ||
+      // a borrowed fix is re-dated each tick; only refresh it now and then
+      (next.near ? next.ts - current.ts > 20_000 : next.ts !== current.ts))
+  ) {
+    runtime().set({ position: next });
+  }
 }
 
 function onPositionError(error: LocationError) {
