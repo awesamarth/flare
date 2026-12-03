@@ -44,6 +44,25 @@ describe('BleWatchdog', () => {
     expect(w.check([SAM], afterCooldown)).toEqual([SAM]);
   });
 
+  it('restarts when the send queue stays deep, even if they still talk', () => {
+    const w = new BleWatchdog(0);
+    w.heard(SAM, 100_000);
+    w.stalled(60_000, 31);
+    w.stalled(80_000, 31);
+    expect(w.check([SAM], 90_000)).toEqual([]);
+    w.stalled(101_000, 32);
+    expect(w.check([SAM], 101_000)).toEqual([SAM]);
+  });
+
+  it('forgets a backlog that drained', () => {
+    const w = new BleWatchdog(0);
+    w.heard(SAM, 100_000);
+    w.stalled(60_000, 31);
+    w.stalled(90_000, 1);
+    w.stalled(101_000, 12);
+    expect(w.check([SAM], 101_000)).toEqual([]);
+  });
+
   it('knows which SDK diagnostics mean a stall', () => {
     expect(isStallDiagnostic('Outbound drain flush stalled')).toBe(true);
     expect(isStallDiagnostic('Fragment received from BLE')).toBe(false);

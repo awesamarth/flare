@@ -295,7 +295,8 @@ function attachListeners(p: OfflineProtocol) {
   on(p, 'diagnostic', event => {
     const now = Date.now();
     if (isStallDiagnostic(event.message)) {
-      watchdog?.stalled(now);
+      const pending = event.context?.pending;
+      watchdog?.stalled(now, typeof pending === 'number' ? pending : undefined);
     } else if (event.message === 'Fragment received from BLE') {
       const sender = event.context?.senderId;
       if (typeof sender === 'string') {

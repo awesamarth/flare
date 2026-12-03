@@ -165,19 +165,46 @@ export function ChatScreen({ navigation, route }: ScreenProps<'Chat'>) {
         title={title}
         subtitle={subtitle}
         onBack={() => navigation.goBack()}
+        right={
+          messages.length > 0 ? (
+            <IconButton
+              icon="trash"
+              accessibilityLabel="Clear chat"
+              onPress={() =>
+                Alert.alert(
+                  'Clear this chat?',
+                  'Removes the messages from this phone only.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Clear',
+                      style: 'destructive',
+                      onPress: () =>
+                        useMessages.getState().removeConversation(conv),
+                    },
+                  ],
+                )
+              }
+            />
+          ) : undefined
+        }
       />
-      <FlatList
-        data={inverted}
-        inverted
-        keyExtractor={m => m.id}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
+      {inverted.length === 0 ? (
+        // Outside the list: an inverted FlatList mirrors its empty component.
+        <View style={[styles.flex, styles.emptyWrap]}>
           <Text style={[type.body(13), styles.empty, { color: theme.muted }]}>
             {isGroup
               ? 'Messages hop phone to phone, so they can take a while when the crowd thins out.'
               : 'Say hi. Messages are end-to-end encrypted.'}
           </Text>
-        }
+        </View>
+      ) : null}
+      <FlatList
+        style={inverted.length === 0 ? styles.hidden : undefined}
+        data={inverted}
+        inverted
+        keyExtractor={m => m.id}
+        contentContainerStyle={styles.list}
         renderItem={({ item, index }) => {
           // Inverted: the next-older message is at index + 1.
           const older = inverted[index + 1];
@@ -478,12 +505,13 @@ function MessageRow({
 }
 
 const styles = StyleSheet.create({
+  emptyWrap: { justifyContent: 'flex-end', paddingBottom: 12 },
+  hidden: { flexGrow: 0, height: 0 },
   flex: { flex: 1 },
   list: { paddingHorizontal: 18, paddingVertical: 12 },
   empty: {
     textAlign: 'center',
     marginHorizontal: 24,
-    transform: [{ scaleY: -1 }],
   },
   notice: { textAlign: 'center', paddingVertical: 6, paddingHorizontal: 18 },
   composer: {
