@@ -3,7 +3,7 @@
  * delivery state, scanning. Events are fed through the handlers the service
  * registers with `protocol.on`, the same path the real SDK uses.
  */
-import { Vibration } from 'react-native';
+import { AppState, Vibration } from 'react-native';
 import notifee from 'react-native-notify-kit';
 import { encodeDirect, encodeGroup } from '../src/protocol/envelope';
 import { buildGroupLink, buildPersonLink } from '../src/protocol/links';
@@ -14,6 +14,7 @@ import {
   sendBeacon,
   sendChat,
   sendPhoto,
+  setActiveConversation,
   startMesh,
   stopMesh,
 } from '../src/services/mesh';
@@ -617,6 +618,41 @@ describe('joining', () => {
     await expect(handleScan('https://example.com')).rejects.toThrow(
       /isn't a Flare code/,
     );
+  });
+});
+
+describe('message notifications', () => {
+  afterEach(() => setActiveConversation(null));
+
+  it('notifies for crew and direct messages even with Flare open', async () => {
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'chat', id: 'c1', text: 'at the bar', ts: 1 }),
+    );
+    await directMessage(
+      BOB,
+      encodeDirect({ k: 'chat', id: 'c2', text: 'where r u', ts: 2 }),
+    );
+    const shown = (notifee.displayNotification as jest.Mock).mock.calls.map(
+      c => c[0].body,
+    );
+    expect(shown).toEqual(['at the bar', 'where r u']);
+  });
+
+  it('stays quiet for the chat on screen, and clears its notification', async () => {
+    Object.defineProperty(AppState, 'currentState', {
+      value: 'active',
+      configurable: true,
+    });
+    setActiveConversation(groupConv(G));
+    expect(notifee.cancelNotification).toHaveBeenCalledWith(
+      `msg:${groupConv(G)}`,
+    );
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'chat', id: 'c3', text: 'here', ts: 3 }),
+    );
+    expect(notifee.displayNotification).not.toHaveBeenCalled();
   });
 });
 

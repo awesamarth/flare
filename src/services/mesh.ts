@@ -57,7 +57,7 @@ import {
   retryMissingEventMaps,
 } from './eventmap';
 import { loadAllMeets, loadMeet, MEET_DOC } from './meet';
-import { notifySystem } from './notify';
+import { clearNotification, notifySystem } from './notify';
 import { requestAndroidPermissions } from './permissions';
 
 function buildConfig(): ProtocolConfig {
@@ -123,6 +123,7 @@ export function setActiveConversation(conv: ConversationId | null) {
   activeConversation = conv;
   if (conv) {
     useMessages.getState().markRead(conv);
+    clearNotification(chatKey(conv));
   }
 }
 
@@ -535,14 +536,15 @@ function attachListeners(p: OfflineProtocol) {
         width: event.media_metadata?.width,
         height: event.media_metadata?.height,
       },
-      activeConversation !== conv,
+      !viewing(conv),
     );
-    if (activeConversation !== conv) {
+    if (!viewing(conv)) {
       alert(
         `${nameFor(sender, groupId)} sent a photo`,
         '',
         'info',
         groupId ? { groupId } : { address: sender },
+        chatKey(conv),
       );
     }
   });
@@ -555,30 +557,19 @@ function alert(
   target?: { groupId?: string; address?: string },
   key?: string,
 ) {
-  // Pings, Beacon and SOS always reach the phone's notifications (sound,
-  // shade), even with Flare open. Everything else stays in-app while open.
-  const urgent = !!key && /^(ping|beacon|sos):/.test(key);
+  // Everything reaches the phone's notifications (sound, shade, lock screen),
+  // even with Flare open: at a gig nobody stares at one screen. The in-app
+  // banner is only the fallback when notifications are off, except SOS, which
+  // keeps its red banner on screen as well.
   const sos = tone === 'danger';
   const inApp = () => {
     runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
     Vibration.vibrate(sos ? [0, 500, 200, 500, 200, 500] : 250);
   };
-  if (!urgent) {
-    if (AppState.currentState === 'active') {
-      inApp(); // no system notification while open
-    } else {
-      // The notification buzzes; a second Vibration here would double it.
-      runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
-      notifySystem(title, body, tone, target, key).catch(() => {});
-    }
-    return;
-  }
-  // SOS keeps its red banner on screen as well; ping/Beacon use only the
-  // system notification so they don't show twice.
   if (sos || (key?.startsWith('sos:') ?? false)) {
     runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
   }
-  notifySystem(title, body, tone, target, key, true)
+  notifySystem(title, body, tone, target, key)
     .then(shown => {
       if (!shown) {
         inApp(); // e.g. notifications turned off: fall back to the banner
@@ -586,6 +577,14 @@ function alert(
     })
     .catch(inApp);
 }
+
+/** Is the user looking at this chat right now? Then it needs no alert. */
+function viewing(conv: ConversationId): boolean {
+  return activeConversation === conv && AppState.currentState === 'active';
+}
+
+/** One notification per chat; the newest message replaces the last. */
+const chatKey = (conv: ConversationId) => `msg:${conv}`;
 
 /** Never trust a remote timestamp from the future. */
 const clampTs = (ts: number) => Math.min(ts, Date.now());
@@ -650,8 +649,20 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
           mine: false,
           kind: 'chat',
         },
-        activeConversation !== conv,
+        !viewing(conv),
       );
+      if (!viewing(conv)) {
+        const crew = groups.groups[groupId]?.name;
+        alert(
+          crew
+            ? `${nameFor(sender, groupId)} · ${crew}`
+            : nameFor(sender, groupId),
+          payload.text.slice(0, 200),
+          'info',
+          { groupId },
+          chatKey(conv),
+        );
+      }
       break;
 
     case 'loc':
@@ -914,12 +925,16 @@ async function handleDirectMessage(event: MessageReceivedEvent) {
           mine: false,
           kind: 'chat',
         },
-        activeConversation !== conv,
+        !viewing(conv),
       );
-      if (activeConversation !== conv) {
-        alert(nameFor(sender), payload.text.slice(0, 80), 'info', {
-          address: sender,
-        });
+      if (!viewing(conv)) {
+        alert(
+          nameFor(sender),
+          payload.text.slice(0, 200),
+          'info',
+          { address: sender },
+          chatKey(conv),
+        );
       }
       break;
     }

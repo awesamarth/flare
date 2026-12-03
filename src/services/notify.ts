@@ -1,4 +1,4 @@
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import notifee, {
   AndroidCategory,
   AndroidImportance,
@@ -8,8 +8,8 @@ import notifee, {
 } from 'react-native-notify-kit';
 
 /**
- * System notifications for when Flare isn't on screen (phone in a pocket).
- * In the foreground the in-app banner (AlertHost) is enough.
+ * System notifications for messages, pings, Beacon and SOS, shown whether or
+ * not Flare is open (the in-app banner is the fallback).
  */
 
 const CHANNEL_SOS = 'sos';
@@ -81,11 +81,7 @@ export async function handleBackgroundEvent(event: Event) {
   handleEvent(event);
 }
 
-/**
- * Show a system notification. Normally only when the app isn't in the
- * foreground; `always` is for pings, Beacon and SOS, which must get the
- * phone's attention even with Flare open. Resolves true if it was shown.
- */
+/** Show a system notification. Resolves true if it was shown. */
 export async function notifySystem(
   title: string,
   body: string,
@@ -93,11 +89,7 @@ export async function notifySystem(
   target?: NotifyTarget,
   /** Replaces an earlier notification with the same key. */
   key?: string,
-  always = false,
 ): Promise<boolean> {
-  if (!always && AppState.currentState === 'active') {
-    return false;
-  }
   await ready;
   const data: Record<string, string> = {};
   if (target?.groupId) {
@@ -131,4 +123,9 @@ export async function notifySystem(
     console.warn('[flare] notification failed', error);
     return false;
   }
+}
+
+/** Remove a notification, e.g. once its chat is opened. */
+export function clearNotification(key: string) {
+  notifee.cancelNotification(key).catch(() => {});
 }

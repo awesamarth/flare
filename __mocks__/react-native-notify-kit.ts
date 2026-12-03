@@ -3,6 +3,7 @@ const notifee = {
   requestPermission: jest.fn(async () => ({})),
   createChannel: jest.fn(async () => 'id'),
   displayNotification: jest.fn(async () => 'id'),
+  cancelNotification: jest.fn(async () => {}),
   onForegroundEvent: jest.fn(() => () => {}),
   onBackgroundEvent: jest.fn(),
   getInitialNotification: jest.fn(async () => null),
