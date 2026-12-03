@@ -531,12 +531,14 @@ export const Field = React.forwardRef<TextInput, TextInputProps>(function Field(
 export function Row({
   children,
   onPress,
+  onLongPress,
   last,
   accessibilityLabel,
   style,
 }: {
   children: React.ReactNode;
   onPress?: () => void;
+  onLongPress?: () => void;
   last?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
@@ -555,6 +557,7 @@ export function Row({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => [base, pressed && { opacity: 0.6 }]}
     >
       {children}

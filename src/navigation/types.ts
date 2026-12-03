@@ -13,7 +13,8 @@ export type RootStackParamList = {
   Person: { address: string; name?: string };
   Status: undefined;
   Find: { address: string; groupId?: string };
-  Meet: { groupId: string };
+  /** `at`: a spot held down on the map, to pin instead of our GPS. */
+  Meet: { groupId: string; at?: { lat: number; lon: number } };
   Map: { groupId?: string };
 };
 

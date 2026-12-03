@@ -26,7 +26,7 @@ import { palette, type, useTheme } from '../theme';
 
 /** See, set or clear the group's meeting point. Anyone in the group can. */
 export function MeetScreen({ navigation, route }: ScreenProps<'Meet'>) {
-  const { groupId } = route.params;
+  const { groupId, at } = route.params;
   const theme = useTheme();
   const now = useNow(2000);
   const meet = useGroups(s => s.groups[groupId]?.meet ?? null);
@@ -132,21 +132,49 @@ export function MeetScreen({ navigation, route }: ScreenProps<'Meet'>) {
           style={styles.input}
         />
         <Text style={[type.meta(12), { color: theme.muted }]}>
-          {position
+          {at
+            ? 'Uses the spot you held down on the map.'
+            : position
             ? `Uses where you're standing now (GPS ±${Math.round(
                 position.acc,
               )} m).`
-            : 'Waiting for GPS before you can pin.'}
+            : 'Waiting for GPS. Or pick the spot on the map.'}
         </Text>
+        {at ? (
+          <Button
+            label="Pin the spot from the map"
+            icon="pin"
+            size="lg"
+            disabled={!meshRunning}
+            loading={busy === 'set'}
+            onPress={() =>
+              run('set', async () => {
+                await setMeetHere(groupId, label, when, at);
+                navigation.goBack();
+              })
+            }
+            style={styles.cta}
+          />
+        ) : null}
         <Button
           label="Pin where I'm standing"
           icon="pin"
           size="lg"
+          variant={at ? 'secondary' : 'primary'}
           disabled={!position || !meshRunning}
-          loading={busy === 'set'}
+          loading={busy === 'set' && !at}
           onPress={() => run('set', () => setMeetHere(groupId, label, when))}
           style={styles.cta}
         />
+        {at ? null : (
+          <Button
+            label="Pick a spot on the map"
+            icon="map"
+            variant="secondary"
+            onPress={() => navigation.navigate('Map', { groupId })}
+            style={styles.cta}
+          />
+        )}
         {meet ? (
           <Button
             label="Clear meeting point"

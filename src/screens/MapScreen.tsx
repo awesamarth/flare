@@ -266,6 +266,8 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
         subtitle={
           calibrating
             ? 'Lining up the event map'
+            : groupId
+            ? 'Hold anywhere to set the meeting point'
             : 'Map · works offline once saved'
         }
         onBack={() => navigation.goBack()}
@@ -282,6 +284,24 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
           attribution
           compass
           touchPitch={false}
+          onLongPress={e => {
+            if (!groupId || calibrating) {
+              return;
+            }
+            const [lon, lat] = e.nativeEvent.lngLat;
+            Alert.alert(
+              'Meeting point here?',
+              'Name it on the next screen, then pin it for the crew.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Set it here',
+                  onPress: () =>
+                    navigation.navigate('Meet', { groupId, at: { lat, lon } }),
+                },
+              ],
+            );
+          }}
         >
           {eventMap?.uri && showEventMap && !calibrating ? (
             <ImageSource

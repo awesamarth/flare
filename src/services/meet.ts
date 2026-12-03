@@ -69,12 +69,15 @@ export async function loadAllMeets() {
 }
 
 /** Pin the meeting point where this phone is right now. */
+/** Pin the meeting point where we stand, or at a spot picked on the map. */
 export async function setMeetHere(
   groupId: string,
   label: string,
   when?: string,
+  spot?: { lat: number; lon: number },
 ) {
-  const position = useRuntime.getState().position;
+  // A map pick is about as exact as a finger on a zoomed-in map.
+  const position = spot ? { ...spot, acc: 10 } : useRuntime.getState().position;
   if (!position) {
     throw new Error('No GPS fix yet. Wait for location, then try again.');
   }

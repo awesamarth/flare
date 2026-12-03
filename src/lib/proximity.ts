@@ -25,7 +25,16 @@ export type Proximity = {
   rssi: number;
   at: number;
   trend: Trend;
+  /**
+   * Measured by the other phone and sent to us (our own scan can't always
+   * tell which signal is theirs once their address rotates). Signal loss is
+   * about the same both ways, so it's a fair stand-in, for a bit longer.
+   */
+  reported?: boolean;
 };
+
+/** A reported reading rides on location updates (every ~30 s). */
+export const REPORTED_FRESH_MS = 45_000;
 
 export type DistanceRange = { low: number; high: number; mid: number };
 
@@ -54,7 +63,9 @@ export function signalStrength(rssi: number): number {
 }
 
 export function isFresh(p: Proximity | undefined, now: number): p is Proximity {
-  return !!p && now - p.at < PROXIMITY_FRESH_MS;
+  return (
+    !!p && now - p.at < (p.reported ? REPORTED_FRESH_MS : PROXIMITY_FRESH_MS)
+  );
 }
 
 /**

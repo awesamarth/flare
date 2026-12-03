@@ -19,7 +19,7 @@ import {
 } from '../lib/geo';
 import { putMedia } from '../lib/media';
 import { BleWatchdog, isStallDiagnostic } from '../lib/bleWatchdog';
-import { RssiSmoother } from '../lib/proximity';
+import { isFresh, RssiSmoother } from '../lib/proximity';
 import { shortAddress, makeId } from '../lib/time';
 import {
   decodeDirect,
@@ -31,7 +31,12 @@ import {
   type LocationFix,
 } from '../protocol/envelope';
 import { buildGroupLink, buildPersonLink, parseLink } from '../protocol/links';
-import { BEACON_TTL_MS, takenColors, useGroups } from '../state/groups';
+import {
+  BEACON_TTL_MS,
+  takenColors,
+  useGroups,
+  type Group,
+} from '../state/groups';
 import {
   directConv,
   groupConv,
@@ -573,6 +578,20 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
       if (member?.locPausedAt && ts <= member.locPausedAt) {
         break;
       }
+      // They hear us over Bluetooth: use it if our own scan can't tell
+      // which signal is theirs (see Proximity.reported).
+      const heard = payload.hear?.[me() ?? ''];
+      if (heard !== undefined) {
+        const own = runtime().proximity[sender];
+        if (!own || own.reported || !isFresh(own, now)) {
+          runtime().setProximity(sender, {
+            rssi: heard,
+            at: now,
+            trend: 'steady',
+            reported: true,
+          });
+        }
+      }
       if (!member?.loc || ts > member.loc.ts) {
         groups.updateMember(groupId, sender, {
           loc: {
@@ -1037,6 +1056,18 @@ export async function broadcastLocationOff(): Promise<void> {
 }
 
 /** Share a location fix with every group that has someone else in it. */
+/** Our own fresh Bluetooth readings of this crew's members, for sharing. */
+function hearing(group: Group, now: number) {
+  const out: Record<string, number> = {};
+  for (const address of Object.keys(group.members)) {
+    const p = runtime().proximity[address];
+    if (p && !p.reported && isFresh(p, now)) {
+      out[address] = Math.round(p.rssi);
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export async function broadcastLocation(fix: LocationFix): Promise<boolean> {
   if (!isMeshRunning() || !protocol || !useProfile.getState().shareLocation) {
     return false;
@@ -1044,12 +1075,14 @@ export async function broadcastLocation(fix: LocationFix): Promise<boolean> {
   const groups = Object.values(useGroups.getState().groups).filter(
     g => Object.keys(g.members).length > 0,
   );
+  const now = Date.now();
   let sent = false;
   for (const group of groups) {
     try {
+      const hear = hearing(group, now);
       await protocol.meshSendGroupMessage(
         group.id,
-        encodeGroup({ k: 'loc', ...fix }),
+        encodeGroup(hear ? { k: 'loc', ...fix, hear } : { k: 'loc', ...fix }),
         // 'low' was lost on a busy Bluetooth link more often than not.
         'medium',
       );
@@ -1073,6 +1106,24 @@ export async function createGroup(name: string): Promise<string> {
     createdAt: Date.now(),
   });
   return info.groupId;
+}
+
+/** Admin only: take someone out of the crew. They get told by the SDK. */
+export async function removeMember(groupId: string, address: string) {
+  const p = requireProtocol();
+  await p.meshRemoveFromGroup(groupId, address);
+  const groups = useGroups.getState();
+  const group = groups.groups[groupId];
+  if (group) {
+    groups.syncMembers(
+      groupId,
+      Object.keys(group.members).filter(a => a !== address),
+      me(),
+    );
+  }
+  runtime().set({
+    alerts: runtime().alerts.filter(a => a.target?.address !== address),
+  });
 }
 
 export async function leaveGroup(groupId: string) {

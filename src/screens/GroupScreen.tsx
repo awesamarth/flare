@@ -21,6 +21,7 @@ import {
   declineJoin,
   handleScan,
   leaveGroup,
+  removeMember,
   scheduleAnnounce,
   sendPing,
 } from '../services/mesh';
@@ -103,6 +104,20 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
               await leaveGroup(groupId);
               navigation.popTo('Home');
             }),
+        },
+      ],
+    );
+
+  const confirmRemove = (address: string, name: string) =>
+    Alert.alert(
+      `Remove ${name}?`,
+      `They leave ${group.name} and stop seeing the crew's locations and chat.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => run('remove', () => removeMember(groupId, address)),
         },
       ],
     );
@@ -225,6 +240,12 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
                       groupId,
                     })
                   }
+                  onLongPress={
+                    group.isAdmin
+                      ? () =>
+                          confirmRemove(member.address, member.name ?? 'them')
+                      : undefined
+                  }
                   style={quiet && styles.quiet}
                 >
                   <Avatar
@@ -276,6 +297,11 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
             })}
           </Card>
         )}
+        {group.isAdmin && sorted.length > 0 ? (
+          <Text style={[type.meta(12), styles.hint, { color: theme.muted }]}>
+            Tap someone to find them. Hold to remove them from the crew.
+          </Text>
+        ) : null}
 
         <SectionTitle style={styles.section}>Your colour here</SectionTitle>
         <ColorPicker
@@ -361,6 +387,7 @@ const styles = StyleSheet.create({
   people: { paddingVertical: 2 },
   quiet: { opacity: 0.55 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  hint: { marginTop: 8 },
   distance: { alignItems: 'flex-end' },
   tag: {
     borderWidth: 1.5,

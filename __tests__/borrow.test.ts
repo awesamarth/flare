@@ -94,3 +94,15 @@ describe('wire', () => {
     ).not.toHaveProperty('near');
   });
 });
+
+describe('hear on the wire', () => {
+  it('carries who we hear over Bluetooth, and drops junk', () => {
+    const out = decodeGroup(
+      encodeGroup({ k: 'loc', ...samLoc, hear: { [ALEX]: -48 } }),
+    );
+    expect(out).toMatchObject({ k: 'loc', hear: { [ALEX]: -48 } });
+    const raw = JSON.parse(encodeGroup({ k: 'loc', ...samLoc }));
+    raw.hear = { [ALEX]: 12, x: 'loud' };
+    expect(decodeGroup(JSON.stringify(raw))).not.toHaveProperty('hear');
+  });
+});

@@ -25,7 +25,11 @@ export type LocationFix = {
 
 export type GroupPayload =
   | { k: 'chat'; id: string; text: string; ts: number }
-  | ({ k: 'loc' } & LocationFix)
+  | ({
+      k: 'loc';
+      /** Crew-mates we hear over Bluetooth right now: address -> dBm. */
+      hear?: Record<string, number>;
+    } & LocationFix)
   /** The sender stopped sharing location; drop what we have for them. */
   | { k: 'loc_off'; ts: number }
   | { k: 'profile'; name: string; color: string; ts: number }
@@ -124,6 +128,19 @@ function decodeFix(raw: Raw): LocationFix | null {
   return null;
 }
 
+function decodeHear(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const out: Record<string, number> = {};
+  for (const [address, dbm] of Object.entries(raw).slice(0, 64)) {
+    if (isStr(address, 128) && isNum(dbm) && dbm < 0 && dbm > -127) {
+      out[address] = dbm;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function decodeGroup(content: string): GroupPayload | null {
   const raw = parse(content);
   if (!raw || raw.v !== WIRE_VERSION || raw.s !== 'g' || !isNum(raw.ts)) {
@@ -137,7 +154,11 @@ export function decodeGroup(content: string): GroupPayload | null {
         : null;
     case 'loc': {
       const fix = decodeFix(raw);
-      return fix ? { k: 'loc', ...fix } : null;
+      if (!fix) {
+        return null;
+      }
+      const hear = decodeHear(raw.hear);
+      return hear ? { k: 'loc', ...fix, hear } : { k: 'loc', ...fix };
     }
     case 'loc_off':
       return { k: 'loc_off', ts };
