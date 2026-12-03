@@ -1,12 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  Vibration,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { BORDER, Button, Card, TopBar } from '../components/ui';
@@ -31,6 +24,7 @@ import { useGroups } from '../state/groups';
 import { directConv } from '../state/messages';
 import { useRuntime } from '../state/runtime';
 import { palette, type, useTheme } from '../theme';
+import { ask } from '../lib/ask';
 
 /**
  * Close-range finder. GPS gets you to the right area; Bluetooth signal does
@@ -263,7 +257,7 @@ export function FindScreen({ navigation, route }: ScreenProps<'Find'>) {
             disabled={!meshRunning}
             onPress={() =>
               sendPing(groupId, address).catch(e =>
-                Alert.alert(
+                ask(
                   "Ping didn't send",
                   e instanceof Error ? e.message : String(e),
                 ),

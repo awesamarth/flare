@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { sendSos } from '../services/mesh';
 import { palette, useTheme } from '../theme';
 import { Chip, ChipText } from './ui';
+import { ask } from '../lib/ask';
 
 const HOLD_MS = 1200;
 
@@ -32,7 +33,7 @@ export function SosButton({
     try {
       await sendSos(groupId, on);
     } catch (error) {
-      Alert.alert(
+      ask(
         "SOS didn't send",
         error instanceof Error ? error.message : String(error),
       );
@@ -47,7 +48,7 @@ export function SosButton({
         accessibilityLabel="SOS is on. Tap to cancel"
         disabled={busy}
         onPress={() =>
-          Alert.alert('Cancel your SOS?', 'Your crew will see you are OK.', [
+          ask('Cancel your SOS?', 'Your crew will see you are OK.', [
             { text: 'Keep it on', style: 'cancel' },
             { text: "I'm OK", onPress: () => send(false) },
           ])

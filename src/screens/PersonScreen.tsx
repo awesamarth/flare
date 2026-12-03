@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Avatar, Button, Card, SectionTitle, TopBar } from '../components/ui';
 import { shortAddress } from '../lib/time';
 import type { ScreenProps } from '../navigation/types';
@@ -7,6 +7,7 @@ import { addMember } from '../services/mesh';
 import { useGroups } from '../state/groups';
 import { directConv } from '../state/messages';
 import { type, useTheme } from '../theme';
+import { ask } from '../lib/ask';
 
 /** What to do with someone's personal code: message them or add them. */
 export function PersonScreen({ navigation, route }: ScreenProps<'Person'>) {
@@ -25,7 +26,7 @@ export function PersonScreen({ navigation, route }: ScreenProps<'Person'>) {
       await addMember(groupId, address, name);
       navigation.replace('Group', { groupId });
     } catch (error) {
-      Alert.alert(
+      ask(
         "Couldn't add",
         error instanceof Error ? error.message : String(error),
       );

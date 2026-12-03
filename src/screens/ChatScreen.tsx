@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -34,6 +33,7 @@ import {
   pressedStyle,
 } from '../components/ui';
 import { hardShadow, palette, type, useTheme, type Theme } from '../theme';
+import { ask } from '../lib/ask';
 
 const EMPTY: ChatMessage[] = [];
 
@@ -77,7 +77,7 @@ export function ChatScreen({ navigation, route }: ScreenProps<'Chat'>) {
       const asset = result.assets?.[0];
       if (result.didCancel || !asset?.base64) {
         if (result.errorMessage) {
-          Alert.alert("Couldn't get the photo", result.errorMessage);
+          ask("Couldn't get the photo", result.errorMessage);
         }
         return;
       }
@@ -87,13 +87,10 @@ export function ChatScreen({ navigation, route }: ScreenProps<'Chat'>) {
         width: asset.width,
         height: asset.height,
       }).catch(e =>
-        Alert.alert(
-          "Photo didn't send",
-          e instanceof Error ? e.message : String(e),
-        ),
+        ask("Photo didn't send", e instanceof Error ? e.message : String(e)),
       );
     };
-    Alert.alert(
+    ask(
       'Send a photo',
       'It may take a while if you are only connected over Bluetooth.',
       [
@@ -171,7 +168,7 @@ export function ChatScreen({ navigation, route }: ScreenProps<'Chat'>) {
               icon="trash"
               accessibilityLabel="Clear chat"
               onPress={() =>
-                Alert.alert(
+                ask(
                   'Clear this chat?',
                   'Removes the messages from this phone only.',
                   [

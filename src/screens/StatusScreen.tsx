@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Platform,
   ScrollView,
   StyleSheet,
@@ -18,6 +17,7 @@ import { getMeshDiagnostics, restartMesh, startMesh } from '../services/mesh';
 import { useProfile } from '../state/profile';
 import { useRuntime } from '../state/runtime';
 import { palette, type, useTheme } from '../theme';
+import { ask } from '../lib/ask';
 
 const STATUS_WORDS: Record<string, string> = {
   idle: 'Not started',
@@ -168,7 +168,7 @@ export function StatusScreen({ navigation }: ScreenProps<'Status'>) {
                   onValueChange={on => {
                     setAdvertiseNodeHash(on);
                     restartMesh().catch(e =>
-                      Alert.alert(
+                      ask(
                         'Mesh restart failed',
                         e instanceof Error ? e.message : String(e),
                       ),

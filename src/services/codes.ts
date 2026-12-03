@@ -1,8 +1,9 @@
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
 import { StackActions } from '@react-navigation/native';
 import { navigationRef } from '../navigation/types';
 import { useGroups } from '../state/groups';
 import { handleScan } from './mesh';
+import { ask } from '../lib/ask';
 
 /**
  * Act on a Flare code, whether scanned in-app or opened as a `flare://` link
@@ -12,7 +13,7 @@ import { handleScan } from './mesh';
 export async function openCode(value: string): Promise<void> {
   const outcome = await handleScan(value);
   if (outcome.kind === 'join_requested') {
-    Alert.alert(
+    ask(
       'Request sent',
       `The admin of ${outcome.groupName} needs to approve you. Stay near them with Flare open.`,
     );
@@ -34,7 +35,7 @@ function openLink(url: string | null) {
     return;
   }
   openCode(url).catch(error =>
-    Alert.alert(
+    ask(
       "Couldn't open that code",
       error instanceof Error ? error.message : String(error),
     ),

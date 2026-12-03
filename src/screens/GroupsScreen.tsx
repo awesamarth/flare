@@ -1,12 +1,5 @@
 import React, { useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import {
@@ -29,6 +22,7 @@ import { groupConv, useMessages, type ConversationId } from '../state/messages';
 import { useProfile } from '../state/profile';
 import { useRuntime } from '../state/runtime';
 import { palette, type, useTheme } from '../theme';
+import { ask } from '../lib/ask';
 
 /** Switch groups, open direct chats, create/join, edit profile. */
 export function GroupsScreen({ navigation }: ScreenProps<'Groups'>) {
@@ -72,7 +66,7 @@ export function GroupsScreen({ navigation }: ScreenProps<'Groups'>) {
       }
       await openCode(value);
     } catch (error) {
-      Alert.alert(
+      ask(
         'Scan failed',
         error instanceof Error ? error.message : String(error),
       );

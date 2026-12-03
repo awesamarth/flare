@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import { sendBeacon } from '../services/mesh';
 import { palette, type, useTheme } from '../theme';
 import { Icon } from './Icon';
 import { BORDER, pressedStyle } from './ui';
+import { ask } from '../lib/ask';
 
 /** The main Home action: call the crew to where we're standing, or end it. */
 export function BeaconButton({
@@ -39,7 +39,7 @@ export function BeaconButton({
     try {
       await sendBeacon(groupId, on);
     } catch (error) {
-      Alert.alert(
+      ask(
         "Beacon didn't send",
         error instanceof Error ? error.message : String(error),
       );
@@ -49,7 +49,7 @@ export function BeaconButton({
   };
 
   const confirm = () =>
-    Alert.alert(
+    ask(
       'Call the crew to you?',
       `Everyone in ${groupName} gets an alert to come to where you're standing now. It ends on its own after 30 minutes.`,
       [

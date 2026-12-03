@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Avatar,
@@ -29,6 +29,7 @@ import { scanQr } from '../services/scanner';
 import { takenColors, useGroups } from '../state/groups';
 import { useRuntime } from '../state/runtime';
 import { MEMBER_COLORS, palette, type, useTheme } from '../theme';
+import { ask } from '../lib/ask';
 
 /** Group details: join requests, people, your color, admin tools. */
 export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
@@ -61,7 +62,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
     try {
       await task();
     } catch (error) {
-      Alert.alert(
+      ask(
         'Something went wrong',
         error instanceof Error ? error.message : String(error),
       );
@@ -78,12 +79,12 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
       }
       const outcome = await handleScan(value, groupId);
       if (outcome.kind === 'added') {
-        Alert.alert(
+        ask(
           'Added',
           `${outcome.name ?? 'They'} will show up once their phone confirms.`,
         );
       } else {
-        Alert.alert(
+        ask(
           'That was a crew code',
           'To add someone, scan their personal code.',
         );
@@ -91,7 +92,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
     });
 
   const confirmLeave = () =>
-    Alert.alert(
+    ask(
       'Leave crew?',
       `You'll stop sharing your location with ${group.name}.`,
       [
@@ -109,7 +110,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
     );
 
   const confirmRemove = (address: string, name: string) =>
-    Alert.alert(
+    ask(
       `Remove ${name}?`,
       `They leave ${group.name} and stop seeing the crew's locations and chat.`,
       [

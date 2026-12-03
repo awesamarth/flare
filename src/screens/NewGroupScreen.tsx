@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button, Field, SectionTitle, TopBar } from '../components/ui';
 import type { ScreenProps } from '../navigation/types';
 import { createGroup } from '../services/mesh';
 import { useGroups } from '../state/groups';
 import { type, useTheme } from '../theme';
+import { ask } from '../lib/ask';
 
 export function NewGroupScreen({ navigation }: ScreenProps<'NewGroup'>) {
   const theme = useTheme();
@@ -19,7 +20,7 @@ export function NewGroupScreen({ navigation }: ScreenProps<'NewGroup'>) {
       useGroups.getState().setActiveGroup(groupId);
       navigation.popTo('Home');
     } catch (error) {
-      Alert.alert(
+      ask(
         "Couldn't start the crew",
         error instanceof Error ? error.message : String(error),
       );

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Image,
   Pressable,
   StyleSheet,
@@ -44,6 +43,7 @@ import { useGroups, type LngLatQuad } from '../state/groups';
 import { useProfile } from '../state/profile';
 import { useRuntime } from '../state/runtime';
 import { fonts, hardShadow, palette, textOn, type, useTheme } from '../theme';
+import { ask } from '../lib/ask';
 
 const SAVE_RADIUS_M = 2000;
 const OVERLAY_OPACITY = 0.85;
@@ -124,7 +124,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
     const asset = result.assets?.[0];
     if (result.didCancel || !asset?.base64 || !asset.uri) {
       if (result.errorMessage) {
-        Alert.alert("Couldn't get the image", result.errorMessage);
+        ask("Couldn't get the image", result.errorMessage);
       }
       return;
     }
@@ -154,7 +154,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
       await setEventMap(groupId, calibrating.base64, calibrating.mime, corners);
       setCalibrating(null);
     } catch (error) {
-      Alert.alert(
+      ask(
         "Couldn't pin the event map",
         error instanceof Error ? error.message : String(error),
       );
@@ -165,7 +165,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
 
   const confirmRemoveEventMap = () =>
     groupId &&
-    Alert.alert(
+    ask(
       'Remove the event map?',
       'It will be removed for everyone in the group.',
       [
@@ -175,7 +175,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
           style: 'destructive',
           onPress: () =>
             clearEventMap(groupId).catch(e =>
-              Alert.alert(
+              ask(
                 "Couldn't remove",
                 e instanceof Error ? e.message : String(e),
               ),
@@ -200,12 +200,9 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
     setProgress(area.percentage);
     try {
       await resumeSavedArea(area.id, pct => setProgress(pct));
-      Alert.alert(
-        'Saved for offline',
-        'The map will open here without signal.',
-      );
+      ask('Saved for offline', 'The map will open here without signal.');
     } catch (error) {
-      Alert.alert(
+      ask(
         "Couldn't finish",
         error instanceof Error ? error.message : String(error),
       );
@@ -228,12 +225,12 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
         SAVE_RADIUS_M,
         pct => setProgress(pct),
       );
-      Alert.alert(
+      ask(
         'Saved for offline',
         `${result.tiles} map tiles around you, zoom up to ${result.maxZoom}. The map will open here without signal.`,
       );
     } catch (error) {
-      Alert.alert(
+      ask(
         "Couldn't save the map",
         error instanceof Error ? error.message : String(error),
       );
@@ -244,7 +241,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
   };
 
   const confirmDelete = (area: SavedArea) =>
-    Alert.alert('Delete offline map?', area.name, [
+    ask('Delete offline map?', area.name, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -291,7 +288,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
             }
             const [lon, lat] = e.nativeEvent.lngLat;
             Vibration.vibrate(40); // the hold registered
-            Alert.alert(
+            ask(
               'Meeting point here?',
               'Name it on the next screen, then pin it for the crew.',
               [

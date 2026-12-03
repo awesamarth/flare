@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BORDER,
@@ -23,6 +23,7 @@ import { clearMeet, setMeetHere } from '../services/meet';
 import { useGroups } from '../state/groups';
 import { useRuntime } from '../state/runtime';
 import { palette, type, useTheme } from '../theme';
+import { ask } from '../lib/ask';
 
 /** See, set or clear the group's meeting point. Anyone in the group can. */
 export function MeetScreen({ navigation, route }: ScreenProps<'Meet'>) {
@@ -44,7 +45,7 @@ export function MeetScreen({ navigation, route }: ScreenProps<'Meet'>) {
     try {
       await task();
     } catch (error) {
-      Alert.alert(
+      ask(
         "Couldn't update",
         error instanceof Error ? error.message : String(error),
       );

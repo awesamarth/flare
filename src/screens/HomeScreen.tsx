@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { BeaconButton } from '../components/BeaconButton';
@@ -38,6 +38,7 @@ import { useProfile } from '../state/profile';
 import { directConv, groupConv, useMessages } from '../state/messages';
 import { useRuntime } from '../state/runtime';
 import { palette, type, useTheme, type Theme } from '../theme';
+import { ask } from '../lib/ask';
 
 export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const theme = useTheme();
@@ -138,7 +139,7 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
     try {
       await task();
     } catch (error) {
-      Alert.alert(
+      ask(
         'Something went wrong',
         error instanceof Error ? error.message : String(error),
       );
@@ -161,7 +162,7 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
       setLocationSharing(true).catch(() => {});
       return;
     }
-    Alert.alert(
+    ask(
       'Pause location sharing?',
       'Your crews stop seeing where you are and your last position is removed from their radar. SOS still sends your location.',
       [
@@ -366,10 +367,7 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
         <Notice
           onPress={() =>
             requestPocketMode().catch(e =>
-              Alert.alert(
-                'Could not ask',
-                e instanceof Error ? e.message : String(e),
-              ),
+              ask('Could not ask', e instanceof Error ? e.message : String(e)),
             )
           }
           title="Keep sharing from your pocket"
