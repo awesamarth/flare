@@ -557,15 +557,28 @@ function alert(
   target?: { groupId?: string; address?: string },
   key?: string,
 ) {
-  // Everything reaches the phone's notifications (sound, shade, lock screen),
-  // even with Flare open: at a gig nobody stares at one screen. The in-app
-  // banner is only the fallback when notifications are off, except SOS, which
-  // keeps its red banner on screen as well.
+  // Pings, Beacon and SOS always reach the phone's notifications (sound,
+  // shade), even with Flare open. Messages show as an in-app banner while
+  // Flare is on screen and as a notification when it isn't.
+  const urgent = !!key && /^(ping|beacon|sos):/.test(key);
   const sos = tone === 'danger';
   const inApp = () => {
     runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
     Vibration.vibrate(sos ? [0, 500, 200, 500, 200, 500] : 250);
   };
+  if (!urgent && AppState.currentState === 'active') {
+    inApp();
+    return;
+  }
+  if (!urgent) {
+    // Waiting on screen for when they come back. The notification buzzes, so
+    // no Vibration here (it would double it).
+    runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
+    notifySystem(title, body, tone, target, key).catch(() => {});
+    return;
+  }
+  // SOS keeps its red banner on screen as well; ping/Beacon use only the
+  // system notification so they don't show twice.
   if (sos || (key?.startsWith('sos:') ?? false)) {
     runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
   }

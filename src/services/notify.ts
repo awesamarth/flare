@@ -8,8 +8,8 @@ import notifee, {
 } from 'react-native-notify-kit';
 
 /**
- * System notifications for messages, pings, Beacon and SOS, shown whether or
- * not Flare is open (the in-app banner is the fallback).
+ * System notifications: messages when Flare isn't on screen (phone in a
+ * pocket), and pings, Beacon and SOS always. mesh.ts `alert` decides which.
  */
 
 const CHANNEL_SOS = 'sos';

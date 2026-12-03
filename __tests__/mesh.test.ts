@@ -624,7 +624,14 @@ describe('joining', () => {
 describe('message notifications', () => {
   afterEach(() => setActiveConversation(null));
 
-  it('notifies for crew and direct messages even with Flare open', async () => {
+  const setAppState = (value: string) =>
+    Object.defineProperty(AppState, 'currentState', {
+      value,
+      configurable: true,
+    });
+
+  it('notifies for crew and direct messages while Flare is in the background', async () => {
+    setAppState('background');
     await groupMessage(
       BOB,
       encodeGroup({ k: 'chat', id: 'c1', text: 'at the bar', ts: 1 }),
@@ -639,11 +646,20 @@ describe('message notifications', () => {
     expect(shown).toEqual(['at the bar', 'where r u']);
   });
 
+  it('shows a banner instead while Flare is open', async () => {
+    setAppState('active');
+    await groupMessage(
+      BOB,
+      encodeGroup({ k: 'chat', id: 'c4', text: 'gate 3', ts: 4 }),
+    );
+    expect(notifee.displayNotification).not.toHaveBeenCalled();
+    expect(useRuntime.getState().alerts).toEqual([
+      expect.objectContaining({ body: 'gate 3' }),
+    ]);
+  });
+
   it('stays quiet for the chat on screen, and clears its notification', async () => {
-    Object.defineProperty(AppState, 'currentState', {
-      value: 'active',
-      configurable: true,
-    });
+    setAppState('active');
     setActiveConversation(groupConv(G));
     expect(notifee.cancelNotification).toHaveBeenCalledWith(
       `msg:${groupConv(G)}`,
