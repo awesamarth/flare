@@ -21,7 +21,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BORDER, Button, IconButton, TopBar } from '../components/ui';
 import { formatAgo, shortAddress } from '../lib/time';
-import { STALE_MS } from '../lib/useGroupRadar';
+import { recentEnough, STALE_MS } from '../lib/useGroupRadar';
 import { useNow } from '../lib/useNow';
 import type { ScreenProps } from '../navigation/types';
 import {
@@ -255,7 +255,9 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
       },
     ]);
 
-  const members = Object.values(group?.members ?? {}).filter(m => m.loc);
+  const members = Object.values(group?.members ?? {}).filter(
+    m => m.loc && recentEnough(m.loc.ts, now),
+  );
   const meet = group?.meet;
   const start = position ?? members[0]?.loc ?? meet ?? undefined;
 

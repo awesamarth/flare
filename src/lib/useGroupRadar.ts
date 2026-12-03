@@ -9,6 +9,14 @@ import { formatAgo } from './time';
 /** A location older than this is drawn faded. */
 export const STALE_MS = 2 * 60_000;
 
+/**
+ * A location older than this is left off the radar and map: hours later it
+ * says nothing about where they are, and a dot suggests it does.
+ */
+export const GONE_MS = 2 * 60 * 60_000;
+
+export const recentEnough = (ts: number, now: number) => now - ts <= GONE_MS;
+
 export type Located = {
   member: Member;
   distance: number;
@@ -39,7 +47,10 @@ export function useGroupRadar(
       return [];
     }
     return members
-      .filter((m): m is Member & { loc: NonNullable<Member['loc']> } => !!m.loc)
+      .filter(
+        (m): m is Member & { loc: NonNullable<Member['loc']> } =>
+          !!m.loc && recentEnough(m.loc.ts, now),
+      )
       .map(m => {
         const gps: Located = {
           member: m,
@@ -63,9 +74,9 @@ export function useGroupRadar(
         }
         return gps;
       });
-    // `now` only matters for proximity freshness, which updates it anyway.
+    // Re-checked once a minute: `now` ticks faster than a dot can expire.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [members, position, proximity]);
+  }, [members, position, proximity, Math.floor(now / 60_000)]);
 
   const radarMembers: RadarMember[] = located.map(l => ({
     address: l.member.address,
