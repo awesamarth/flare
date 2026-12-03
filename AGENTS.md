@@ -34,7 +34,6 @@ Flare is a React Native mobile app concept for offline friend finding at crowded
 - `flare://` links open the app (Android intent filter, iOS URL type) and go through `src/services/codes.ts`, the same path as a scanned QR. On the simulator: `xcrun simctl openurl <udid> 'flare://join?...'`.
 - Background location ("pocket mode") uses the nitro-geolocation foreground service when "Allow all the time" is granted. Location sharing can be paused from Home (sends `loc_off`).
 - `FlareNative` (Android `FlareNativeModule.kt`, iOS `ios/Flare/FlareNative.m`): battery state for the SDK and writing images to private files for the map.
-- Mesh service tests in `__tests__/mesh.test.ts` mock the SDK; `__mocks__/` holds in-memory MMKV and notification mocks.
 
 ## TODO
 
@@ -71,4 +70,4 @@ Flare is a React Native mobile app concept for offline friend finding at crowded
 
 ## Validation
 
-- `bunx tsc --noEmit`, `bun run lint`, `bun run test -- --runInBand`. Run before handoff, not after every visual tweak.
+- `bunx tsc --noEmit` and `bun run lint` before handoff. No automated tests (removed on purpose); verify on the phones.

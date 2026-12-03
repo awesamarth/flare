@@ -173,7 +173,7 @@ export function startMesh(): Promise<void> {
     if (!protocol) {
       protocol = new OfflineProtocol(buildConfig());
       attachListeners(protocol);
-      if (__DEV__ && typeof jest === 'undefined') {
+      if (__DEV__) {
         traceTraffic(protocol);
       }
     }
