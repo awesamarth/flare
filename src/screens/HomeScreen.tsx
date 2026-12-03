@@ -93,6 +93,10 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const groupUnread = group ? unread[groupConv(group.id)] ?? 0 : 0;
   const requests = group ? Object.keys(group.joinRequests).length : 0;
   const sosMembers = members.filter(m => m.sos?.active);
+  const sosTitle =
+    sosMembers.length > 1
+      ? `${sosMembers.length} friends sent an SOS`
+      : `${sosMembers[0]?.name ?? 'Someone'} sent an SOS`;
   const paused = members.filter(m => !m.loc && m.locPausedAt).length;
   const unplaced = members.length - located.length - paused;
   const meet = group?.meet ?? undefined;
@@ -291,15 +295,6 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
           body="Tap to try again"
         />
       ) : null}
-      {sosMembers.map(m => (
-        <Notice
-          key={m.address}
-          tone="danger"
-          onPress={() => setSelected(m.address)}
-          title={`${m.name ?? 'Someone'} sent an SOS`}
-          body={`${m.sos ? formatAgo(m.sos.ts, now) : ''} · tap to see where`}
-        />
-      ))}
       {beacon && !myBeacon ? (
         <Pressable
           accessibilityRole="button"
@@ -595,38 +590,74 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
           </>
         ) : (
           <>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Crew details"
-              onPress={() =>
-                navigation.navigate('Group', { groupId: group.id })
-              }
-              style={styles.sheetTop}
-            >
-              <View style={styles.flex}>
-                <Text style={[type.display(18), { color: theme.text }]}>
-                  {members.length === 0
-                    ? 'Just you so far'
-                    : `${members.length + 1} of you, ${located.length} found`}
-                </Text>
-                <Text
-                  style={[type.meta(12), styles.sub, { color: theme.muted }]}
-                  numberOfLines={1}
-                >
-                  {members.length === 0
-                    ? 'Invite friends from crew details'
-                    : unplaced > 0 || paused > 0
-                    ? [
-                        unplaced > 0 && `${unplaced} not on the radar yet`,
-                        paused > 0 && `${paused} went dark`,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : 'Tap a dot for distance and direction'}
-                </Text>
-              </View>
-              <Icon name="chevron" size={18} color={theme.muted} />
-            </Pressable>
+            {sosMembers.length > 0 ? (
+              // In place of the crew line, same height: the radar above must
+              // not shrink when an SOS arrives.
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${sosTitle}. Show them on the radar`}
+                onPress={() => setSelected(sosMembers[0].address)}
+                style={({ pressed }) => [
+                  styles.sheetTop,
+                  styles.sosRow,
+                  { borderColor: theme.ink },
+                  pressedStyle(pressed, theme.ink),
+                ]}
+              >
+                <View style={styles.flex}>
+                  <Text
+                    numberOfLines={1}
+                    style={[type.label(12.5, 0.03), styles.white]}
+                  >
+                    {sosTitle}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[type.meta(11.5), styles.soft, styles.white]}
+                  >
+                    {`${
+                      sosMembers[0].sos
+                        ? formatAgo(sosMembers[0].sos.ts, now)
+                        : ''
+                    } · tap to see where`}
+                  </Text>
+                </View>
+                <Icon name="chevron" size={16} color="#FFFFFF" />
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Crew details"
+                onPress={() =>
+                  navigation.navigate('Group', { groupId: group.id })
+                }
+                style={styles.sheetTop}
+              >
+                <View style={styles.flex}>
+                  <Text style={[type.display(18), { color: theme.text }]}>
+                    {members.length === 0
+                      ? 'Just you so far'
+                      : `${members.length + 1} of you, ${located.length} found`}
+                  </Text>
+                  <Text
+                    style={[type.meta(12), styles.sub, { color: theme.muted }]}
+                    numberOfLines={1}
+                  >
+                    {members.length === 0
+                      ? 'Invite friends from crew details'
+                      : unplaced > 0 || paused > 0
+                      ? [
+                          unplaced > 0 && `${unplaced} not on the radar yet`,
+                          paused > 0 && `${paused} went dark`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : 'Tap a dot for distance and direction'}
+                  </Text>
+                </View>
+                <Icon name="chevron" size={18} color={theme.muted} />
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
               onPress={() => navigation.navigate('Meet', { groupId: group.id })}
@@ -854,6 +885,13 @@ const styles = StyleSheet.create({
     height: SHEET_TOP,
   },
   sub: { marginTop: 4 },
+  sosRow: {
+    backgroundColor: palette.red,
+    borderWidth: BORDER,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+  },
+  white: { color: '#FFFFFF' },
   distanceBlock: { alignItems: 'flex-end' },
   metrics: {
     flexDirection: 'row',

@@ -557,14 +557,13 @@ function alert(
   target?: { groupId?: string; address?: string },
   key?: string,
 ) {
-  // Pings, Beacon and SOS always reach the phone's notifications (sound,
-  // shade), even with Flare open. Messages show as an in-app banner while
-  // Flare is on screen and as a notification when it isn't.
-  const urgent = !!key && /^(ping|beacon|sos):/.test(key);
-  const sos = tone === 'danger';
+  // Pings and Beacon always reach the phone's notifications (sound, shade),
+  // even with Flare open. Messages and SOS show in the app while Flare is on
+  // screen (SOS also on Home itself) and as a notification when it isn't.
+  const urgent = !!key && /^(ping|beacon):/.test(key);
   const inApp = () => {
     runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
-    Vibration.vibrate(sos ? [0, 500, 200, 500, 200, 500] : 250);
+    Vibration.vibrate(tone === 'danger' ? [0, 500, 200, 500, 200, 500] : 250);
   };
   if (!urgent && AppState.currentState === 'active') {
     inApp();
@@ -577,11 +576,7 @@ function alert(
     notifySystem(title, body, tone, target, key).catch(() => {});
     return;
   }
-  // SOS keeps its red banner on screen as well; ping/Beacon use only the
-  // system notification so they don't show twice.
-  if (sos || (key?.startsWith('sos:') ?? false)) {
-    runtime().pushAlert({ id: makeId(), title, body, tone, target, key });
-  }
+  // Ping/Beacon use only the system notification so they don't show twice.
   notifySystem(title, body, tone, target, key)
     .then(shown => {
       if (!shown) {
