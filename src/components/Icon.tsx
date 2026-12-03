@@ -36,6 +36,7 @@ const PATHS = {
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
   upload: 'M12 21V9M7 14l5-5 5 5M5 4h14',
   arrowUp: 'M12 20V5M6 11l6-6 6 6',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20',
 } as const;
 
 export type IconName = keyof typeof PATHS | 'beacon' | 'dots';

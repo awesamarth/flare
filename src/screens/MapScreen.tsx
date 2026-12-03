@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   Vibration,
   View,
   type LayoutRectangle,
@@ -19,7 +21,9 @@ import {
 } from '@maplibre/maplibre-react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon } from '../components/Icon';
 import { BORDER, Button, IconButton, TopBar } from '../components/ui';
+import { searchPlaces, type Place } from '../services/places';
 import { formatAgo, shortAddress } from '../lib/time';
 import { recentEnough, STALE_MS } from '../lib/useGroupRadar';
 import { useNow } from '../lib/useNow';
@@ -74,6 +78,80 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
 
   const [areas, setAreas] = useState<SavedArea[]>([]);
   const [progress, setProgress] = useState<number | null>(null);
+
+  // Venue search: find a place by name and save its map from home.
+  const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [results, setResults] = useState<Place[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [target, setTarget] = useState<Place | null>(null);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (!searchOpen || q.length < 3) {
+      setResults([]);
+      setSearching(false);
+      setSearchError(null);
+      return;
+    }
+    const controller = new AbortController();
+    setSearching(true);
+    const timer = setTimeout(() => {
+      searchPlaces(q, position ?? undefined, controller.signal)
+        .then(found => {
+          setResults(found);
+          setSearchError(
+            found.length ? null : 'Nothing found. Try the full name.',
+          );
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setResults([]);
+            setSearchError(
+              'Search needs internet. Try again on Wi-Fi or data.',
+            );
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setSearching(false);
+          }
+        });
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+    // Only the query re-runs a search, not every GPS update.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, searchOpen]);
+
+  const pickPlace = (place: Place) => {
+    Keyboard.dismiss();
+    setSearchOpen(false);
+    setQuery(place.name);
+    setTarget(place);
+    cameraRef.current?.easeTo({
+      center: [place.lon, place.lat],
+      zoom: 14.5,
+      duration: 600,
+    });
+  };
+
+  const clearTarget = () => {
+    Keyboard.dismiss();
+    setSearchOpen(false);
+    setQuery('');
+    setTarget(null);
+    if (position) {
+      cameraRef.current?.easeTo({
+        center: [position.lon, position.lat],
+        zoom: 16,
+        duration: 400,
+      });
+    }
+  };
 
   const refreshAreas = useCallback(() => {
     listSavedAreas()
@@ -194,6 +272,16 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
       )
     : [];
   const insideSaved = here.some(a => a.complete);
+  const targetSaved =
+    !!target &&
+    areas.some(
+      ({ bounds: [w, s, e, n], complete }) =>
+        complete &&
+        target.lon >= w &&
+        target.lon <= e &&
+        target.lat >= s &&
+        target.lat <= n,
+    );
   const unfinished = !insideSaved ? here.find(a => !a.complete) : undefined;
 
   const resume = async (area: SavedArea) => {
@@ -212,22 +300,27 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
     }
   };
 
-  const save = async () => {
-    if (!position) {
+  const save = async (place?: Place) => {
+    const at = place ?? position;
+    if (!at) {
       return;
     }
     setProgress(0);
     try {
       const result = await saveAreaOffline(
-        group ? `${group.name} area` : 'Saved area',
-        position.lat,
-        position.lon,
+        place ? place.name : group ? `${group.name} area` : 'Saved area',
+        at.lat,
+        at.lon,
         SAVE_RADIUS_M,
         pct => setProgress(pct),
       );
       ask(
         'Saved for offline',
-        `${result.tiles} map tiles around you, zoom up to ${result.maxZoom}. The map will open here without signal.`,
+        `${result.tiles} map tiles around ${
+          place ? place.name : 'you'
+        }, zoom up to ${
+          result.maxZoom
+        }. The map will open there without signal.`,
       );
     } catch (error) {
       ask(
@@ -281,6 +374,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
           logo={false}
           attribution
           compass
+          compassPosition={{ top: 76, left: 12 }}
           touchPitch={false}
           onLongPress={e => {
             if (!groupId || calibrating) {
@@ -379,6 +473,28 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
             ) : null,
           )}
 
+          {target ? (
+            <Marker
+              id="target"
+              lngLat={[target.lon, target.lat]}
+              anchor="bottom"
+            >
+              <View style={styles.markerWrap}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.targetLabel,
+                    { borderColor: palette.ink },
+                    hardShadow(palette.ink, 2),
+                  ]}
+                >
+                  {target.name}
+                </Text>
+                <View style={styles.targetStem} />
+              </View>
+            </Marker>
+          ) : null}
+
           {position ? (
             <Marker
               id="me"
@@ -392,7 +508,94 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
           ) : null}
         </Map>
 
-        {groupId && !calibrating ? (
+        {!calibrating ? (
+          <View style={styles.searchWrap}>
+            <View
+              style={[
+                styles.searchBar,
+                { backgroundColor: theme.surface, borderColor: theme.ink },
+                hardShadow(theme.ink),
+              ]}
+            >
+              <Icon name="search" size={18} color={theme.muted} />
+              <TextInput
+                value={query}
+                onChangeText={text => {
+                  setQuery(text);
+                  setSearchOpen(true);
+                }}
+                onFocus={() => setSearchOpen(true)}
+                placeholder="Search a venue to save its map"
+                placeholderTextColor={theme.faint}
+                selectionColor={theme.dark ? palette.lime : palette.cobalt}
+                returnKeyType="search"
+                autoCorrect={false}
+                style={[styles.searchInput, { color: theme.text }]}
+              />
+              {query || target ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  onPress={clearTarget}
+                  hitSlop={10}
+                >
+                  <Icon name="close" size={18} color={theme.text} />
+                </Pressable>
+              ) : null}
+            </View>
+            {searchOpen && (searching || results.length || searchError) ? (
+              <View
+                style={[
+                  styles.results,
+                  { backgroundColor: theme.surface, borderColor: theme.ink },
+                  hardShadow(theme.ink),
+                ]}
+              >
+                {results.map((place, i) => (
+                  <Pressable
+                    key={`${place.id}-${i}`}
+                    accessibilityRole="button"
+                    onPress={() => pickPlace(place)}
+                    style={({ pressed }) => [
+                      styles.result,
+                      i > 0 && { borderTopColor: theme.border },
+                      i > 0 && styles.resultDivider,
+                      pressed && { backgroundColor: theme.surfaceAlt },
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[type.label(13, 0.02), { color: theme.text }]}
+                    >
+                      {place.name}
+                    </Text>
+                    {place.detail ? (
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.areaMeta, { color: theme.muted }]}
+                      >
+                        {place.detail}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                ))}
+                {!results.length ? (
+                  <Text
+                    style={[
+                      styles.result,
+                      type.body(12.5),
+                      { color: theme.muted },
+                    ]}
+                  >
+                    {searching ? 'Searching…' : searchError}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {groupId && !calibrating && !searchOpen ? (
           <View
             pointerEvents="none"
             style={[
@@ -417,7 +620,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
         ) : null}
       </View>
 
-      {position && !calibrating ? (
+      {position && !calibrating && !searchOpen ? (
         <IconButton
           icon="location"
           accessibilityLabel="Center on me"
@@ -429,7 +632,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
               duration: 400,
             })
           }
-          style={[styles.recenter, { top: insets.top + 84 }]}
+          style={[styles.recenter, { top: insets.top + 148 }]}
         />
       ) : null}
 
@@ -526,20 +729,57 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                 )}
               </View>
             ) : null}
-            <Text style={[styles.panelTitle, { color: theme.text }]}>
-              {insideSaved
-                ? 'This area works offline'
-                : unfinished
-                ? `Offline map ${Math.floor(unfinished.percentage)}% saved`
-                : 'Save the map before you lose signal'}
-            </Text>
-            <Text style={[styles.panelBody, { color: theme.muted }]}>
-              {insideSaved
-                ? 'Streets and names around you are stored on this phone.'
-                : `Downloads about ${
-                    SAVE_RADIUS_M / 1000
-                  } km around you. Do this on Wi-Fi before the event.`}
-            </Text>
+            {target ? (
+              <>
+                <Text style={[styles.panelTitle, { color: theme.text }]}>
+                  {targetSaved
+                    ? `${target.name} works offline`
+                    : `Save the map around ${target.name}`}
+                </Text>
+                <Text style={[styles.panelBody, { color: theme.muted }]}>
+                  {targetSaved
+                    ? 'Saved on this phone. It opens there with no signal.'
+                    : `Downloads about ${
+                        SAVE_RADIUS_M / 1000
+                      } km around it. Do this on Wi-Fi before the event.`}
+                </Text>
+                {progress !== null ? null : (
+                  <View style={styles.row}>
+                    <Button
+                      label={targetSaved ? 'Save again' : 'Save this venue'}
+                      variant={targetSaved ? 'secondary' : 'primary'}
+                      compact
+                      onPress={() => save(target)}
+                    />
+                    <Button
+                      label="Back to me"
+                      variant="secondary"
+                      compact
+                      onPress={clearTarget}
+                      style={styles.gap}
+                    />
+                  </View>
+                )}
+              </>
+            ) : null}
+            {target ? null : (
+              <>
+                <Text style={[styles.panelTitle, { color: theme.text }]}>
+                  {insideSaved
+                    ? 'This area works offline'
+                    : unfinished
+                    ? `Offline map ${Math.floor(unfinished.percentage)}% saved`
+                    : 'Save the map before you lose signal'}
+                </Text>
+                <Text style={[styles.panelBody, { color: theme.muted }]}>
+                  {insideSaved
+                    ? 'Streets and names around you are stored on this phone.'
+                    : `Downloads about ${
+                        SAVE_RADIUS_M / 1000
+                      } km around you. Do this on Wi-Fi before the event.`}
+                </Text>
+              </>
+            )}
             {progress !== null ? (
               <View
                 style={[
@@ -557,7 +797,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                   ]}
                 />
               </View>
-            ) : unfinished ? (
+            ) : target ? null : unfinished ? (
               <Button
                 label="Finish download"
                 compact
@@ -570,7 +810,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                 variant={insideSaved ? 'secondary' : 'primary'}
                 compact
                 disabled={!position}
-                onPress={save}
+                onPress={() => save()}
                 style={styles.saveButton}
               />
             )}
@@ -654,6 +894,42 @@ const styles = StyleSheet.create({
     backgroundColor: palette.lime,
   },
   recenter: { position: 'absolute', right: 16 },
+  searchWrap: { position: 'absolute', top: 12, left: 12, right: 12 },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    borderWidth: BORDER,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+  },
+  searchInput: {
+    flex: 1,
+    marginHorizontal: 8,
+    paddingVertical: 10,
+    fontFamily: fonts.semiBold,
+    fontSize: 15,
+  },
+  results: {
+    marginTop: 8,
+    borderWidth: BORDER,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  result: { paddingHorizontal: 14, paddingVertical: 11 },
+  resultDivider: { borderTopWidth: 1 },
+  targetLabel: {
+    ...type.label(12, 0.03),
+    maxWidth: 200,
+    color: palette.ink,
+    backgroundColor: palette.lime,
+    borderWidth: BORDER,
+    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    overflow: 'hidden',
+  },
+  targetStem: { width: 3, height: 14, backgroundColor: palette.ink },
   hint: {
     position: 'absolute',
     left: 14,
