@@ -222,6 +222,31 @@ describe('locations', () => {
     expect(sent).toEqual([expect.objectContaining({ k: 'loc_off' })]);
   });
 
+  it('sends to linked crew-mates directly, and fans out to the group only now and then', async () => {
+    useRuntime.setState({
+      neighbors: { [BOB]: { id: BOB, transport: 'BLE', seenAt: 1 } },
+    });
+    const fix = { lat: 1, lon: 1, acc: 5, ts: 1 };
+    expect(await broadcastLocation(fix)).toBe(true);
+    expect(await broadcastLocation({ ...fix, ts: 2 })).toBe(true);
+    // Two direct updates to Bob, one group fan-out.
+    expect(mockProtocol.sendMessage).toHaveBeenCalledTimes(2);
+    expect(mockProtocol.meshSendGroupMessage).toHaveBeenCalledTimes(1);
+    const [[direct]] = mockProtocol.sendMessage.mock.calls as unknown as [
+      [{ recipient: string; content: string }],
+    ];
+    expect(direct.recipient).toBe(BOB);
+    expect(JSON.parse(direct.content)).toMatchObject({ k: 'loc', g: G });
+  });
+
+  it('takes a location sent straight to us', async () => {
+    await directMessage(
+      BOB,
+      encodeDirect({ k: 'loc', g: G, lat: 5, lon: 6, acc: 4, ts: 10 }),
+    );
+    expect(member(BOB)?.loc).toMatchObject({ lat: 5, lon: 6 });
+  });
+
   it('skips groups with nobody else in them', async () => {
     seedGroup({ members: {} });
     expect(await broadcastLocation({ lat: 1, lon: 1, acc: 5, ts: 1 })).toBe(

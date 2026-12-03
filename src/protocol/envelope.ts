@@ -48,7 +48,17 @@ export type DirectPayload =
       color: string;
       ts: number;
     }
-  | { k: 'join_res'; g: string; ok: boolean; ts: number };
+  | { k: 'join_res'; g: string; ok: boolean; ts: number }
+  /**
+   * Location sent straight to a crew-mate we're linked to right now. Sent
+   * that way, an update never waits in a retry queue for someone out of range
+   * (see broadcastLocation).
+   */
+  | ({
+      k: 'loc';
+      g: string;
+      hear?: Record<string, number>;
+    } & LocationFix);
 
 /** Rides in the SDK media caption so the receiver knows where a photo goes. */
 export type PhotoCaption = { id: string; g?: string; ts: number };
@@ -233,6 +243,14 @@ export function decodeDirect(content: string): DirectPayload | null {
       return isStr(raw.g, 256) && typeof raw.ok === 'boolean'
         ? { k: 'join_res', g: raw.g, ok: raw.ok, ts }
         : null;
+    case 'loc': {
+      const fix = decodeFix(raw);
+      if (!fix || !isStr(raw.g, 256)) {
+        return null;
+      }
+      const hear = decodeHear(raw.hear);
+      return { k: 'loc', g: raw.g, ...fix, ...(hear ? { hear } : null) };
+    }
     default:
       return null;
   }

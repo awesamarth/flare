@@ -80,6 +80,22 @@ function buildConfig(): ProtocolConfig {
         fastLink: Platform.OS === 'android' ? 'any' : 'requestedOnly',
       },
     },
+    // Defaults keep an undelivered message for 7 days with 10 retries. Every
+    // location update is a message per crew-mate, so one friend out of range
+    // piled up thousands, and their retries filled the Bluetooth link until
+    // chat to people right next to us waited minutes. A night out needs
+    // hours, not days: chat still reaches someone who wanders off and comes
+    // back, and stale locations die quickly.
+    // An entry's lifetime restarts with every resend and is capped at 4x
+    // from the first send, so 30 min here keeps a message for up to 2 h.
+    reliability: {
+      retry: {
+        maxRetries: 5,
+        maxDelayMs: 5 * 60_000,
+        outboxMaxLifetimeMs: 30 * 60_000,
+        pendingMessageMaxLifetimeMs: 30 * 60_000,
+      },
+    },
   };
 }
 
@@ -156,6 +172,9 @@ export function startMesh(): Promise<void> {
     if (!protocol) {
       protocol = new OfflineProtocol(buildConfig());
       attachListeners(protocol);
+      if (__DEV__ && typeof jest === 'undefined') {
+        traceTraffic(protocol);
+      }
     }
 
     // iOS reports Bluetooth state asynchronously and can't enable it for us,
@@ -287,6 +306,69 @@ async function checkBleLinks() {
     await p
       .enableTransport('ble')
       .catch(error => console.warn('[flare] BLE restart failed', error));
+  }
+}
+
+/** DEV: log every app-level send and receive with its kind and size. */
+function traceTraffic(p: OfflineProtocol) {
+  const kindOf = (content: string) => {
+    try {
+      return JSON.parse(content).k ?? '?';
+    } catch {
+      return 'text';
+    }
+  };
+  const group = p.meshSendGroupMessage.bind(p);
+  p.meshSendGroupMessage = (async (
+    id: string,
+    content: string,
+    ...rest: unknown[]
+  ) => {
+    console.log('[trace] out group', kindOf(content), content.length);
+    return (group as any)(id, content, ...rest);
+  }) as typeof p.meshSendGroupMessage;
+  const direct = p.sendMessage.bind(p);
+  p.sendMessage = (async (params: { content: string }) => {
+    console.log(
+      '[trace] out direct',
+      kindOf(params.content),
+      params.content.length,
+    );
+    return (direct as any)(params);
+  }) as typeof p.sendMessage;
+  p.on('group_message_received', (e: any) =>
+    console.log('[trace] in group', kindOf(e.content), e.content?.length),
+  );
+  p.on('message_received', (e: any) =>
+    console.log('[trace] in direct', kindOf(e.content), e.content?.length),
+  );
+  for (const t of [
+    'data_changed',
+    'data_attachment_requested',
+    'data_attachment_received',
+    'data_attachment_unavailable',
+    'media_sent',
+    'file_received',
+    'message_retrying',
+    'message_deferred',
+    'message_relayed',
+    'message_failed',
+    'message_undeliverable',
+    'ack_evicted',
+    'fragment_assembly_evicted',
+    'group_message_partial_failure',
+    'group_message_delivery_report',
+    'group_epoch_fork_detected',
+    'welcome_send_attempted',
+    'welcome_send_failed',
+    'convergence_diag',
+    'group_relay_sync_changed',
+    'presence_updated',
+    'network_metrics',
+  ] as const) {
+    p.on(t as any, (e: any) =>
+      console.log('[trace] event', t, JSON.stringify(e).slice(0, 240)),
+    );
   }
 }
 
@@ -572,41 +654,9 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
       );
       break;
 
-    case 'loc': {
-      const member = groups.groups[groupId]?.members[sender];
-      const ts = clampTs(payload.ts);
-      // A fix taken before they paused arrived late: ignore it.
-      if (member?.locPausedAt && ts <= member.locPausedAt) {
-        break;
-      }
-      // They hear us over Bluetooth: use it if our own scan can't tell
-      // which signal is theirs (see Proximity.reported).
-      const heard = payload.hear?.[me() ?? ''];
-      if (heard !== undefined) {
-        const own = runtime().proximity[sender];
-        if (!own || own.reported || !isFresh(own, now)) {
-          runtime().setProximity(sender, {
-            rssi: heard,
-            at: now,
-            trend: 'steady',
-            reported: true,
-          });
-        }
-      }
-      if (!member?.loc || ts > member.loc.ts) {
-        groups.updateMember(groupId, sender, {
-          loc: {
-            lat: payload.lat,
-            lon: payload.lon,
-            acc: payload.acc,
-            ts,
-            ...(payload.near ? { near: payload.near } : null),
-          },
-          locPausedAt: undefined,
-        });
-      }
+    case 'loc':
+      applyLocation(groupId, sender, payload);
       break;
-    }
 
     case 'loc_off': {
       const ts = clampTs(payload.ts);
@@ -788,6 +838,51 @@ async function handleGroupMessage(event: GroupMessageReceivedEvent) {
   }
 }
 
+/** A crew-mate's location, from the group fan-out or sent to us directly. */
+function applyLocation(
+  groupId: string,
+  sender: string,
+  payload: LocationFix & { hear?: Record<string, number> },
+) {
+  const groups = useGroups.getState();
+  const now = Date.now();
+  const member = groups.groups[groupId]?.members[sender];
+  if (!member) {
+    return;
+  }
+  const ts = clampTs(payload.ts);
+  // A fix taken before they paused arrived late: ignore it.
+  if (member.locPausedAt && ts <= member.locPausedAt) {
+    return;
+  }
+  // They hear us over Bluetooth: use it if our own scan can't tell which
+  // signal is theirs (see Proximity.reported).
+  const heard = payload.hear?.[me() ?? ''];
+  if (heard !== undefined) {
+    const own = runtime().proximity[sender];
+    if (!own || own.reported || !isFresh(own, now)) {
+      runtime().setProximity(sender, {
+        rssi: heard,
+        at: now,
+        trend: 'steady',
+        reported: true,
+      });
+    }
+  }
+  if (!member.loc || ts > member.loc.ts) {
+    groups.updateMember(groupId, sender, {
+      loc: {
+        lat: payload.lat,
+        lon: payload.lon,
+        acc: payload.acc,
+        ts,
+        ...(payload.near ? { near: payload.near } : null),
+      },
+      locPausedAt: undefined,
+    });
+  }
+}
+
 async function handleDirectMessage(event: MessageReceivedEvent) {
   const sender = event.sender;
   if (!sender || sender === me()) {
@@ -802,6 +897,11 @@ async function handleDirectMessage(event: MessageReceivedEvent) {
   const groups = useGroups.getState();
 
   switch (payload.k) {
+    case 'loc':
+      groups.updateMember(payload.g, sender, { lastHeardAt: Date.now() });
+      applyLocation(payload.g, sender, payload);
+      break;
+
     case 'chat': {
       const conv = directConv(sender);
       messages.add(
@@ -1069,24 +1169,60 @@ function hearing(group: Group, now: number) {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+/** Group fan-out of our location: the mesh carries it to far crew-mates. */
+const GROUP_LOC_EVERY_MS = 3 * 60_000;
+const lastGroupLoc = new Map<string, number>();
+
+/**
+ * Share our location. Crew-mates linked to us right now get it directly every
+ * time; everyone else gets it through the group fan-out every few minutes.
+ * Each fan-out is a reliable message per member, and the SDK retries one to a
+ * member who is out of range for as long as the outbox lives, so sending it
+ * every 30 s piled up hundreds and choked the Bluetooth link for everyone.
+ */
 export async function broadcastLocation(fix: LocationFix): Promise<boolean> {
   if (!isMeshRunning() || !protocol || !useProfile.getState().shareLocation) {
     return false;
   }
+  const p = protocol;
   const groups = Object.values(useGroups.getState().groups).filter(
     g => Object.keys(g.members).length > 0,
   );
   const now = Date.now();
+  const linked = runtime().neighbors;
   let sent = false;
   for (const group of groups) {
+    const hear = hearing(group, now);
+    for (const address of Object.keys(group.members)) {
+      if (!linked[address]) {
+        continue;
+      }
+      try {
+        await p.sendMessage({
+          recipient: address,
+          content: encodeDirect({
+            k: 'loc',
+            g: group.id,
+            ...fix,
+            ...(hear ? { hear } : null),
+          }),
+          priority: MessagePriority.Medium,
+        });
+        sent = true;
+      } catch (error) {
+        console.warn('[flare] direct location failed', error);
+      }
+    }
+    if (now - (lastGroupLoc.get(group.id) ?? 0) < GROUP_LOC_EVERY_MS) {
+      continue;
+    }
     try {
-      const hear = hearing(group, now);
-      await protocol.meshSendGroupMessage(
+      await p.meshSendGroupMessage(
         group.id,
         encodeGroup(hear ? { k: 'loc', ...fix, hear } : { k: 'loc', ...fix }),
-        // 'low' was lost on a busy Bluetooth link more often than not.
         'medium',
       );
+      lastGroupLoc.set(group.id, now);
       sent = true;
     } catch (error) {
       console.warn('[flare] location broadcast failed', error);
