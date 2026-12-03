@@ -5,6 +5,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  Vibration,
   View,
   type LayoutRectangle,
 } from 'react-native';
@@ -268,8 +269,6 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
         subtitle={
           calibrating
             ? 'Lining up the event map'
-            : groupId
-            ? 'Hold anywhere to set the meeting point'
             : 'Map · works offline once saved'
         }
         onBack={() => navigation.goBack()}
@@ -291,6 +290,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
               return;
             }
             const [lon, lat] = e.nativeEvent.lngLat;
+            Vibration.vibrate(40); // the hold registered
             Alert.alert(
               'Meeting point here?',
               'Name it on the next screen, then pin it for the crew.',
@@ -394,6 +394,20 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
             </Marker>
           ) : null}
         </Map>
+
+        {groupId && !calibrating ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.hint,
+              { borderColor: palette.ink },
+              hardShadow(palette.ink),
+            ]}
+          >
+            <Text style={styles.hintTitle}>Hold anywhere</Text>
+            <Text style={styles.hintBody}>to set the meeting point</Text>
+          </View>
+        ) : null}
 
         {calibrating && overlayRect ? (
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -643,6 +657,19 @@ const styles = StyleSheet.create({
     backgroundColor: palette.lime,
   },
   recenter: { position: 'absolute', right: 16 },
+  hint: {
+    position: 'absolute',
+    left: 14,
+    bottom: 14,
+    backgroundColor: palette.lime,
+    borderWidth: BORDER,
+    borderRadius: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    transform: [{ rotate: '-2deg' }],
+  },
+  hintTitle: { ...type.display(16), color: palette.ink },
+  hintBody: { ...type.label(11, 0.04), color: palette.ink, marginTop: 1 },
   panel: {
     borderTopWidth: 0,
     paddingHorizontal: 18,
