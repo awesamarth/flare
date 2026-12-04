@@ -24,7 +24,6 @@ const PATHS = {
   find: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   trash: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
   edit: 'M4 20l1-4.5L15.5 5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5',
-  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   share: 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7',
   download: 'M12 3v12M7 10l5 5 5-5M5 20h14',
   location:

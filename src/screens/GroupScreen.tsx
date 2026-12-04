@@ -5,6 +5,8 @@ import {
   Avatar,
   Button,
   Card,
+  ColorPicker,
+  Field,
   IconButton,
   Row,
   SectionTitle,
@@ -20,25 +22,32 @@ import {
   approveJoin,
   declineJoin,
   handleScan,
+  leaveGroup,
   removeMember,
+  renameGroup,
+  scheduleAnnounce,
   sendPing,
 } from '../services/mesh';
 import { scanQr } from '../services/scanner';
-import { useGroups } from '../state/groups';
+import { takenColors, useGroups } from '../state/groups';
 import { useRuntime } from '../state/runtime';
-import { palette, type, useTheme } from '../theme';
+import { MEMBER_COLORS, palette, type, useTheme } from '../theme';
 import { ask } from '../lib/ask';
 
-/** Crew details: join requests, people, admin tools. Settings live in CrewSettings. */
+/** Group details: join requests, people, your color, admin tools. */
 export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
   const { groupId } = route.params;
   const theme = useTheme();
   const now = useNow(5000);
   const group = useGroups(s => s.groups[groupId]);
+  const setMyColor = useGroups(s => s.setMyColor);
   const meshRunning = useRuntime(s => s.meshStatus === 'running');
   const proximity = useRuntime(s => s.proximity);
   const { members, located } = useGroupRadar(group, now, theme.faint);
   const [busy, setBusy] = useState<string | null>(null);
+  // Admin only: the SDK refuses a rename from anyone else.
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
   const insets = useSafeAreaInsets();
 
   if (!group) {
@@ -88,6 +97,37 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
       }
     });
 
+  const startRename = () => {
+    setNameDraft(group.name);
+    setEditingName(true);
+  };
+  const newName = nameDraft.trim();
+  const saveName = () =>
+    run('rename', async () => {
+      if (newName && newName !== group.name) {
+        await renameGroup(groupId, newName);
+      }
+      setEditingName(false);
+    });
+
+  const confirmLeave = () =>
+    ask(
+      'Leave crew?',
+      `You'll stop sharing your location with ${group.name}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Leave',
+          style: 'destructive',
+          onPress: () =>
+            run('leave', async () => {
+              await leaveGroup(groupId);
+              navigation.popTo('Home');
+            }),
+        },
+      ],
+    );
+
   const confirmRemove = (address: string, name: string) =>
     ask(
       `Remove ${name}?`,
@@ -125,19 +165,57 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
         } of you`}
         onBack={() => navigation.goBack()}
         right={
-          <IconButton
-            icon="settings"
-            accessibilityLabel="Crew settings"
-            onPress={() => navigation.navigate('CrewSettings', { groupId })}
-          />
+          group.isAdmin && !editingName ? (
+            <IconButton
+              icon="edit"
+              accessibilityLabel="Rename the crew"
+              onPress={startRename}
+            />
+          ) : undefined
         }
       />
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
           { paddingBottom: insets.bottom + 28 },
         ]}
       >
+        {editingName ? (
+          <Card style={styles.rename}>
+            <SectionTitle>Crew name</SectionTitle>
+            <Field
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              placeholder="Crew name"
+              maxLength={40}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={() => newName && saveName()}
+            />
+            <Text style={[type.meta(12), { color: theme.muted }]}>
+              Everyone in the crew gets the new name.
+            </Text>
+            <View style={styles.renameActions}>
+              <Button
+                label="Save"
+                size="sm"
+                disabled={!newName || !meshRunning}
+                loading={busy === 'rename'}
+                onPress={saveName}
+                style={styles.flex}
+              />
+              <Button
+                label="Cancel"
+                variant="secondary"
+                size="sm"
+                onPress={() => setEditingName(false)}
+                style={styles.flex}
+              />
+            </View>
+          </Card>
+        ) : null}
+
         <Button
           label="Invite to the crew"
           icon="qr"
@@ -290,6 +368,17 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
           </Text>
         ) : null}
 
+        <SectionTitle style={styles.section}>Your colour here</SectionTitle>
+        <ColorPicker
+          colors={MEMBER_COLORS}
+          value={group.myColor}
+          taken={takenColors(group)}
+          onChange={color => {
+            setMyColor(groupId, color);
+            scheduleAnnounce(groupId);
+          }}
+        />
+
         <View style={styles.actions}>
           {group.isAdmin ? (
             <Button
@@ -312,6 +401,12 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
             style={styles.flex}
           />
         </View>
+        <Button
+          label="Leave crew"
+          variant="ghostDanger"
+          onPress={confirmLeave}
+          style={styles.leave}
+        />
       </ScrollView>
     </View>
   );
@@ -366,5 +461,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   actions: { flexDirection: 'row', gap: 10, marginTop: 26 },
+  leave: { marginTop: 10 },
+  rename: { gap: 10, marginBottom: 14 },
+  renameActions: { flexDirection: 'row', gap: 9 },
   onPinkSoft: { color: palette.ink, opacity: 0.75 },
 });
