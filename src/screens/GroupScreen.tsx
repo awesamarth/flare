@@ -5,7 +5,6 @@ import {
   Avatar,
   Button,
   Card,
-  ColorPicker,
   Field,
   IconButton,
   Row,
@@ -25,22 +24,20 @@ import {
   leaveGroup,
   removeMember,
   renameGroup,
-  scheduleAnnounce,
   sendPing,
 } from '../services/mesh';
 import { scanQr } from '../services/scanner';
-import { takenColors, useGroups } from '../state/groups';
+import { useGroups } from '../state/groups';
 import { useRuntime } from '../state/runtime';
-import { MEMBER_COLORS, palette, type, useTheme } from '../theme';
+import { palette, type, useTheme } from '../theme';
 import { ask } from '../lib/ask';
 
-/** Group details: join requests, people, your color, admin tools. */
+/** Crew details: join requests, people, admin tools. Your colour is in the profile. */
 export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
   const { groupId } = route.params;
   const theme = useTheme();
   const now = useNow(5000);
   const group = useGroups(s => s.groups[groupId]);
-  const setMyColor = useGroups(s => s.setMyColor);
   const meshRunning = useRuntime(s => s.meshStatus === 'running');
   const proximity = useRuntime(s => s.proximity);
   const { members, located } = useGroupRadar(group, now, theme.faint);
@@ -367,17 +364,6 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
             Tap someone to find them. Hold to remove them from the crew.
           </Text>
         ) : null}
-
-        <SectionTitle style={styles.section}>Your colour here</SectionTitle>
-        <ColorPicker
-          colors={MEMBER_COLORS}
-          value={group.myColor}
-          taken={takenColors(group)}
-          onChange={color => {
-            setMyColor(groupId, color);
-            scheduleAnnounce(groupId);
-          }}
-        />
 
         <View style={styles.actions}>
           {group.isAdmin ? (

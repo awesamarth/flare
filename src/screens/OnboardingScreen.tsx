@@ -20,6 +20,7 @@ import {
 } from '../components/ui';
 import { keyboardBehavior } from '../lib/keyboard';
 import type { ScreenProps } from '../navigation/types';
+import { applyProfile } from '../services/mesh';
 import { useProfile } from '../state/profile';
 import { MEMBER_COLORS, type, useTheme } from '../theme';
 
@@ -44,6 +45,7 @@ export function OnboardingScreen({
     Keyboard.dismiss();
     profile.setProfile(trimmed, color);
     if (editing) {
+      applyProfile();
       navigation.goBack();
     } else {
       navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
@@ -112,7 +114,7 @@ export function OnboardingScreen({
         <SectionTitle style={styles.label}>Your colour</SectionTitle>
         <ColorPicker colors={MEMBER_COLORS} value={color} onChange={setColor} />
         <Text style={[type.meta(12), styles.hint, { color: theme.muted }]}>
-          If someone in a crew already has it, you get the next free one there.
+          If someone in a crew already has it, you keep your old one there.
         </Text>
 
         <Button

@@ -1114,6 +1114,22 @@ function resolveColorClash(groupId: string, other: string, color: string) {
 // Outgoing
 // ---------------------------------------------------------------------------
 
+/**
+ * After the profile is edited: take the new colour in every crew where nobody
+ * else has it (elsewhere keep the current one), and tell each crew our new
+ * name and colour.
+ */
+export function applyProfile() {
+  const { color } = useProfile.getState();
+  const groups = useGroups.getState();
+  for (const group of Object.values(groups.groups)) {
+    if (group.myColor !== color && !takenColors(group).has(color)) {
+      groups.setMyColor(group.id, color);
+    }
+    scheduleAnnounce(group.id);
+  }
+}
+
 /** Send our profile (and last fix) to a group, debounced. */
 export function scheduleAnnounce(groupId: string) {
   const existing = announceTimers.get(groupId);
