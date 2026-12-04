@@ -21,7 +21,9 @@ import {
   approveJoin,
   declineJoin,
   handleScan,
+  deleteGroup,
   leaveGroup,
+  nextAdmin,
   removeMember,
   renameGroup,
   sendPing,
@@ -108,17 +110,46 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
     });
 
   const confirmLeave = () =>
+    run('leave', async () => {
+      // An admin hands the crew to someone first; name them in the prompt.
+      const successor = group.isAdmin ? await nextAdmin(groupId) : null;
+      const heir = successor
+        ? group.members[successor]?.name ?? 'Someone in the crew'
+        : null;
+      ask(
+        'Leave crew?',
+        `You'll stop sharing your location with ${group.name}.${
+          heir ? ` ${heir} becomes the admin.` : ''
+        }`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Leave',
+            style: 'destructive',
+            onPress: () =>
+              run('leave', async () => {
+                await leaveGroup(groupId, successor);
+                navigation.popTo('Home');
+              }),
+          },
+        ],
+      );
+    });
+
+  const confirmDelete = () =>
     ask(
-      'Leave crew?',
-      `You'll stop sharing your location with ${group.name}.`,
+      `Delete ${group.name}?`,
+      members.length > 0
+        ? "It's gone for everyone: they're removed and lose the crew's chat and map. Anyone out of range finds out when they're back."
+        : 'The crew and its chat are removed from this phone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Leave',
+          text: 'Delete',
           style: 'destructive',
           onPress: () =>
-            run('leave', async () => {
-              await leaveGroup(groupId);
+            run('delete', async () => {
+              await deleteGroup(groupId);
               navigation.popTo('Home');
             }),
         },
@@ -390,9 +421,20 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
         <Button
           label="Leave crew"
           variant="ghostDanger"
+          loading={busy === 'leave'}
+          disabled={!meshRunning}
           onPress={confirmLeave}
           style={styles.leave}
         />
+        {group.isAdmin ? (
+          <Button
+            label="Delete crew"
+            variant="ghostDanger"
+            loading={busy === 'delete'}
+            disabled={!meshRunning}
+            onPress={confirmDelete}
+          />
+        ) : null}
       </ScrollView>
     </View>
   );

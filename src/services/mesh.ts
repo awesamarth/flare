@@ -483,6 +483,10 @@ function attachListeners(p: OfflineProtocol) {
       me(),
     );
   });
+  // A new admin (the old one left): our role may have changed.
+  on(p, 'group_role_changed', event =>
+    refreshGroup(event.group_id).catch(() => {}),
+  );
   on(p, 'group_renamed', event =>
     useGroups
       .getState()
@@ -1000,7 +1004,11 @@ function handleMemberRemoved(event: GroupMemberRemovedEvent) {
   }
   if (event.user_id === me()) {
     groups.removeGroup(event.group_id);
-    alert('Removed from group', group.name, 'info');
+    alert(
+      `You're no longer in ${group.name}`,
+      'The admin removed you or ended the crew',
+      'info',
+    );
     return;
   }
   refreshGroup(event.group_id).catch(() => {});
@@ -1313,8 +1321,55 @@ export async function renameGroup(groupId: string, name: string) {
   useGroups.getState().upsertGroup({ id: groupId, name: trimmed });
 }
 
-export async function leaveGroup(groupId: string) {
+/**
+ * Who takes over when the admin leaves: a random member, unless someone else
+ * already is an admin (then nobody needs promoting).
+ */
+export async function nextAdmin(groupId: string): Promise<string | null> {
   const p = requireProtocol();
+  const group = useGroups.getState().groups[groupId];
+  const others = Object.keys(group?.members ?? {});
+  if (!group?.isAdmin || others.length === 0) {
+    return null;
+  }
+  const roles = await p.meshGetGroupRoles(groupId).catch(() => ({}));
+  if (
+    others.some(
+      a => (roles as Record<string, string>)[a]?.toLowerCase() === 'admin',
+    )
+  ) {
+    return null;
+  }
+  return others[Math.floor(Math.random() * others.length)];
+}
+
+/**
+ * Leave a crew. The SDK won't let the only admin leave while others remain,
+ * so an admin hands the crew to `successor` (from nextAdmin) first.
+ */
+export async function leaveGroup(groupId: string, successor?: string | null) {
+  const p = requireProtocol();
+  if (successor) {
+    await p.meshSetMemberRole(groupId, successor, 'admin');
+  }
+  await p.meshLeaveGroup(groupId);
+  useGroups.getState().removeGroup(groupId);
+  useMessages.getState().removeConversation(groupConv(groupId));
+}
+
+/**
+ * End a crew for everyone (admin only): remove every member, then leave.
+ * Members out of range find out when their phone next hears from the mesh.
+ */
+export async function deleteGroup(groupId: string) {
+  const p = requireProtocol();
+  const group = useGroups.getState().groups[groupId];
+  if (!group?.isAdmin) {
+    throw new Error('Only the admin can delete the crew.');
+  }
+  for (const address of Object.keys(group.members)) {
+    await p.meshRemoveFromGroup(groupId, address);
+  }
   await p.meshLeaveGroup(groupId);
   useGroups.getState().removeGroup(groupId);
   useMessages.getState().removeConversation(groupConv(groupId));
