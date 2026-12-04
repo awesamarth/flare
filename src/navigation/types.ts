@@ -8,6 +8,7 @@ export type RootStackParamList = {
   Groups: undefined;
   NewGroup: undefined;
   Group: { groupId: string };
+  CrewSettings: { groupId: string };
   Chat: { conv: ConversationId };
   ShareCode: { groupId?: string };
   Person: { address: string; name?: string };

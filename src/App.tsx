@@ -14,6 +14,7 @@ import { navigationRef, type RootStackParamList } from './navigation/types';
 import { ChatScreen } from './screens/ChatScreen';
 import { FindScreen } from './screens/FindScreen';
 import { GroupScreen } from './screens/GroupScreen';
+import { CrewSettingsScreen } from './screens/CrewSettingsScreen';
 import { GroupsScreen } from './screens/GroupsScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MapScreen } from './screens/MapScreen';
@@ -126,6 +127,7 @@ export default function App() {
           <Stack.Screen name="Groups" component={GroupsScreen} />
           <Stack.Screen name="NewGroup" component={NewGroupScreen} />
           <Stack.Screen name="Group" component={GroupScreen} />
+          <Stack.Screen name="CrewSettings" component={CrewSettingsScreen} />
           <Stack.Screen name="Chat" component={ChatScreen} />
           <Stack.Screen name="ShareCode" component={ShareCodeScreen} />
           <Stack.Screen name="Person" component={PersonScreen} />

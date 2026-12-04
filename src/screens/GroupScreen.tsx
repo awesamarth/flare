@@ -5,7 +5,7 @@ import {
   Avatar,
   Button,
   Card,
-  ColorPicker,
+  IconButton,
   Row,
   SectionTitle,
   TopBar,
@@ -20,24 +20,21 @@ import {
   approveJoin,
   declineJoin,
   handleScan,
-  leaveGroup,
   removeMember,
-  scheduleAnnounce,
   sendPing,
 } from '../services/mesh';
 import { scanQr } from '../services/scanner';
-import { takenColors, useGroups } from '../state/groups';
+import { useGroups } from '../state/groups';
 import { useRuntime } from '../state/runtime';
-import { MEMBER_COLORS, palette, type, useTheme } from '../theme';
+import { palette, type, useTheme } from '../theme';
 import { ask } from '../lib/ask';
 
-/** Group details: join requests, people, your color, admin tools. */
+/** Crew details: join requests, people, admin tools. Settings live in CrewSettings. */
 export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
   const { groupId } = route.params;
   const theme = useTheme();
   const now = useNow(5000);
   const group = useGroups(s => s.groups[groupId]);
-  const setMyColor = useGroups(s => s.setMyColor);
   const meshRunning = useRuntime(s => s.meshStatus === 'running');
   const proximity = useRuntime(s => s.proximity);
   const { members, located } = useGroupRadar(group, now, theme.faint);
@@ -91,24 +88,6 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
       }
     });
 
-  const confirmLeave = () =>
-    ask(
-      'Leave crew?',
-      `You'll stop sharing your location with ${group.name}.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Leave',
-          style: 'destructive',
-          onPress: () =>
-            run('leave', async () => {
-              await leaveGroup(groupId);
-              navigation.popTo('Home');
-            }),
-        },
-      ],
-    );
-
   const confirmRemove = (address: string, name: string) =>
     ask(
       `Remove ${name}?`,
@@ -145,6 +124,13 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
           members.length + 1
         } of you`}
         onBack={() => navigation.goBack()}
+        right={
+          <IconButton
+            icon="settings"
+            accessibilityLabel="Crew settings"
+            onPress={() => navigation.navigate('CrewSettings', { groupId })}
+          />
+        }
       />
       <ScrollView
         contentContainerStyle={[
@@ -304,17 +290,6 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
           </Text>
         ) : null}
 
-        <SectionTitle style={styles.section}>Your colour here</SectionTitle>
-        <ColorPicker
-          colors={MEMBER_COLORS}
-          value={group.myColor}
-          taken={takenColors(group)}
-          onChange={color => {
-            setMyColor(groupId, color);
-            scheduleAnnounce(groupId);
-          }}
-        />
-
         <View style={styles.actions}>
           {group.isAdmin ? (
             <Button
@@ -337,12 +312,6 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
             style={styles.flex}
           />
         </View>
-        <Button
-          label="Leave crew"
-          variant="ghostDanger"
-          onPress={confirmLeave}
-          style={styles.leave}
-        />
       </ScrollView>
     </View>
   );
@@ -397,6 +366,5 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   actions: { flexDirection: 'row', gap: 10, marginTop: 26 },
-  leave: { marginTop: 10 },
   onPinkSoft: { color: palette.ink, opacity: 0.75 },
 });

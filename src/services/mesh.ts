@@ -1286,6 +1286,17 @@ export async function removeMember(groupId: string, address: string) {
   });
 }
 
+/** Admin only (the SDK refuses anyone else); every member gets the new name. */
+export async function renameGroup(groupId: string, name: string) {
+  const p = requireProtocol();
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new Error('The crew needs a name.');
+  }
+  await p.meshRenameGroup(groupId, trimmed);
+  useGroups.getState().upsertGroup({ id: groupId, name: trimmed });
+}
+
 export async function leaveGroup(groupId: string) {
   const p = requireProtocol();
   await p.meshLeaveGroup(groupId);
