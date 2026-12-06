@@ -13,7 +13,12 @@ import type { ScreenProps } from '../navigation/types';
 import { formatAgo, shortAddress } from '../lib/time';
 import { useNow } from '../lib/useNow';
 import { formatRange, isFresh, rssiToRange } from '../lib/proximity';
-import { getMeshDiagnostics, restartMesh, startMesh } from '../services/mesh';
+import {
+  getMeshDiagnostics,
+  restartMesh,
+  startMesh,
+  turnOnBluetooth,
+} from '../services/mesh';
 import { useProfile } from '../state/profile';
 import { useRuntime } from '../state/runtime';
 import { palette, type, useTheme } from '../theme';
@@ -112,9 +117,17 @@ export function StatusScreen({ navigation }: ScreenProps<'Status'>) {
           {runtime.meshStatus !== 'running' &&
           runtime.meshStatus !== 'starting' ? (
             <Button
-              label="Start mesh"
+              label={
+                runtime.meshStatus === 'bluetooth_off'
+                  ? 'Turn on Bluetooth'
+                  : 'Start mesh'
+              }
               size="sm"
-              onPress={() => startMesh()}
+              onPress={() =>
+                runtime.meshStatus === 'bluetooth_off'
+                  ? turnOnBluetooth()
+                  : startMesh()
+              }
               style={styles.button}
             />
           ) : null}

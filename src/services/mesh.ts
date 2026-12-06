@@ -1,4 +1,5 @@
-import { AppState, Platform, Vibration } from 'react-native';
+import { AppState, Linking, Platform, Vibration } from 'react-native';
+import { FlareNative } from './native';
 import {
   ContentType,
   MessagePriority,
@@ -154,6 +155,62 @@ function requireProtocol(): OfflineProtocol {
 // Lifecycle
 // ---------------------------------------------------------------------------
 
+let askedBluetoothOnce = false;
+let askBluetooth = false;
+
+/** System dialog, then wait for the radio to actually come up. */
+async function askToEnableBluetooth(p: OfflineProtocol): Promise<boolean> {
+  const allowed = await FlareNative?.requestEnableBluetooth?.().catch(
+    () => false,
+  );
+  if (!allowed) {
+    return false;
+  }
+  for (let i = 0; i < 20; i++) {
+    if (await p.isBluetoothEnabled().catch(() => false)) {
+      return true;
+    }
+    await new Promise<void>(r => setTimeout(r, 250));
+  }
+  return false;
+}
+
+/**
+ * Follow the Bluetooth switch while Flare runs (Android): stop the mesh and
+ * say "BT off" when it's turned off, start again when it's back, e.g. from
+ * quick settings.
+ */
+let bluetoothTimer: ReturnType<typeof setInterval> | null = null;
+function watchBluetooth() {
+  if (
+    Platform.OS !== 'android' ||
+    bluetoothTimer ||
+    !FlareNative?.isBluetoothOn
+  ) {
+    return;
+  }
+  const isOn = FlareNative.isBluetoothOn;
+  bluetoothTimer = setInterval(async () => {
+    const on = await isOn().catch(() => null);
+    const status = runtime().meshStatus;
+    if (on === false && status === 'running') {
+      await stopMesh();
+      runtime().set({ meshStatus: 'bluetooth_off' });
+    } else if (on === true && status === 'bluetooth_off' && !starting) {
+      startMesh().catch(() => {});
+    }
+  }, 4000);
+}
+
+/** "Bluetooth is off" tapped: ask to turn it on, then start the mesh. */
+export function turnOnBluetooth(): Promise<void> {
+  if (Platform.OS !== 'android') {
+    return Linking.openSettings();
+  }
+  askBluetooth = true;
+  return startMesh();
+}
+
 export function startMesh(): Promise<void> {
   if (starting) {
     return starting;
@@ -161,6 +218,7 @@ export function startMesh(): Promise<void> {
   if (isMeshRunning()) {
     return Promise.resolve();
   }
+  watchBluetooth();
   starting = (async () => {
     runtime().set({ meshStatus: 'starting', meshError: undefined });
 
@@ -179,17 +237,20 @@ export function startMesh(): Promise<void> {
     }
 
     // iOS reports Bluetooth state asynchronously and can't enable it for us,
-    // so only gate on it on Android.
+    // so only gate on it on Android. The system dialog shows once per launch
+    // on its own (or "Deny" would bring it straight back); after that only
+    // when the user taps "Bluetooth is off".
     if (Platform.OS === 'android') {
-      const enabled = await protocol.isBluetoothEnabled().catch(() => true);
-      if (!enabled) {
-        const turnedOn = await protocol
-          .requestEnableBluetooth()
-          .catch(() => false);
-        if (!turnedOn) {
-          runtime().set({ meshStatus: 'bluetooth_off' });
-          return;
-        }
+      const p = protocol;
+      const enabled = await p.isBluetoothEnabled().catch(() => true);
+      const ask = !enabled && (askBluetooth || !askedBluetoothOnce);
+      askBluetooth = false;
+      if (ask) {
+        askedBluetoothOnce = true;
+      }
+      if (!enabled && (!ask || !(await askToEnableBluetooth(p)))) {
+        runtime().set({ meshStatus: 'bluetooth_off' });
+        return;
       }
     }
 

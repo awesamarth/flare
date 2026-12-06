@@ -1,10 +1,15 @@
 package com.flare
 
+import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.util.Base64
 import com.facebook.react.ReactPackage
+import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.Promise
@@ -18,8 +23,70 @@ import java.io.File
  * Small platform helpers Flare needs and no lean library covers:
  * battery state for the mesh SDK, and saving an image to a file the map can load.
  */
-class FlareNativeModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
+class FlareNativeModule(context: ReactApplicationContext) :
+  ReactContextBaseJavaModule(context), ActivityEventListener {
   override fun getName() = "FlareNative"
+
+  private var bluetoothPromise: Promise? = null
+
+  init {
+    context.addActivityEventListener(this)
+  }
+
+  /**
+   * Shows the system "Flare wants to turn on Bluetooth" dialog. Resolves true
+   * if Bluetooth is on or the user allowed it. (The mesh SDK's own
+   * requestEnableBluetooth needs an Activity and only gets the app context
+   * from React Native, so it never shows the dialog.)
+   */
+  @ReactMethod
+  fun requestEnableBluetooth(promise: Promise) {
+    val adapter =
+      (reactApplicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)
+        ?.adapter
+    if (adapter == null) {
+      promise.resolve(false)
+      return
+    }
+    if (adapter.isEnabled) {
+      promise.resolve(true)
+      return
+    }
+    val activity = reactApplicationContext.currentActivity
+    if (activity == null) {
+      promise.resolve(false)
+      return
+    }
+    bluetoothPromise?.resolve(false)
+    bluetoothPromise = promise
+    try {
+      @Suppress("DEPRECATION")
+      activity.startActivityForResult(
+        Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE),
+        REQUEST_ENABLE_BT,
+      )
+    } catch (e: Exception) {
+      bluetoothPromise = null
+      promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun isBluetoothOn(promise: Promise) {
+    val adapter =
+      (reactApplicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)
+        ?.adapter
+    promise.resolve(adapter?.isEnabled == true)
+  }
+
+  override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+    if (requestCode == REQUEST_ENABLE_BT) {
+      bluetoothPromise?.resolve(resultCode == Activity.RESULT_OK)
+      bluetoothPromise = null
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {}
 
   @ReactMethod
   fun getBattery(promise: Promise) {
@@ -66,6 +133,7 @@ class FlareNativeModule(context: ReactApplicationContext) : ReactContextBaseJava
 
   companion object {
     private val SAFE_NAME = Regex("^[A-Za-z0-9._-]{1,128}$")
+    private const val REQUEST_ENABLE_BT = 4201
   }
 }
 

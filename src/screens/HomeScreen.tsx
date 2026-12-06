@@ -32,7 +32,7 @@ import type { ScreenProps } from '../navigation/types';
 import { setLocationSharing } from '../services/location';
 import { usePrep } from '../lib/prep';
 import { openCode } from '../services/codes';
-import { sendPing, startMesh } from '../services/mesh';
+import { sendPing, startMesh, turnOnBluetooth } from '../services/mesh';
 import { scanQr } from '../services/scanner';
 import { liveBeacon, useGroups } from '../state/groups';
 import { useProfile } from '../state/profile';
@@ -279,14 +279,22 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
               compact
             />
           ) : null}
-          <MeshStatusPill onPress={() => navigation.navigate('Status')} />
+          <MeshStatusPill
+            onPress={() =>
+              meshStatus === 'bluetooth_off'
+                ? turnOnBluetooth()
+                : navigation.navigate('Status')
+            }
+          />
         </View>
       </View>
 
       {meshProblem ? (
         <Notice
           tone="danger"
-          onPress={() => startMesh()}
+          onPress={() =>
+            meshStatus === 'bluetooth_off' ? turnOnBluetooth() : startMesh()
+          }
           title={
             meshStatus === 'bluetooth_off'
               ? 'Bluetooth is off'
@@ -294,7 +302,11 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
               ? 'Flare needs Nearby devices'
               : "Mesh couldn't start"
           }
-          body="Tap to try again"
+          body={
+            meshStatus === 'bluetooth_off'
+              ? 'Tap to turn it on'
+              : 'Tap to try again'
+          }
         />
       ) : null}
       {beacon && !myBeacon ? (
