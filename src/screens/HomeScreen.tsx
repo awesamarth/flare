@@ -30,7 +30,6 @@ import { useGroupRadar } from '../lib/useGroupRadar';
 import { useNow } from '../lib/useNow';
 import type { ScreenProps } from '../navigation/types';
 import { setLocationSharing } from '../services/location';
-import { usePrep } from '../lib/prep';
 import { openCode } from '../services/codes';
 import { sendPing, startMesh, turnOnBluetooth } from '../services/mesh';
 import { scanQr } from '../services/scanner';
@@ -92,8 +91,6 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const totalUnread = Object.values(unread).reduce((sum, n) => sum + n, 0);
   const groupUnread = group ? unread[groupConv(group.id)] ?? 0 : 0;
   const requests = group ? Object.keys(group.joinRequests).length : 0;
-  const prep = usePrep(group);
-  const prepLeft = prep.filter(i => !i.done).length;
   const sosMembers = members.filter(m => m.sos?.active);
   const sosTitle =
     sosMembers.length > 1
@@ -365,15 +362,6 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
             requests === 1 ? 'person wants' : 'people want'
           } in`}
           body="Tap to let them in"
-        />
-      ) : null}
-      {group && prepLeft > 0 && !beacon && requests === 0 ? (
-        <Notice
-          onPress={() => navigation.navigate('Prep', { groupId: group.id })}
-          title="Before the gig"
-          body={`${prep.length - prepLeft} of ${
-            prep.length
-          } ready · so nobody gets lost`}
         />
       ) : null}
 

@@ -18,7 +18,9 @@ export function NewGroupScreen({ navigation }: ScreenProps<'NewGroup'>) {
     try {
       const groupId = await createGroup(trimmed);
       useGroups.getState().setActiveGroup(groupId);
+      // Straight to the checklist: a new crew is when people plan the gig.
       navigation.popTo('Home');
+      navigation.navigate('Prep', { groupId });
     } catch (error) {
       ask(
         "Couldn't start the crew",
