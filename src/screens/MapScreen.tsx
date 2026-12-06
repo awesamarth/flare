@@ -6,7 +6,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  Vibration,
   View,
   type LayoutRectangle,
 } from 'react-native';
@@ -86,6 +85,8 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [target, setTarget] = useState<Place | null>(null);
+  /** A tapped spot waiting to become the meeting point. */
+  const [pick, setPick] = useState<{ lat: number; lon: number } | null>(null);
 
   useEffect(() => {
     const q = query.trim();
@@ -376,24 +377,18 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
           compass
           compassPosition={{ top: 76, left: 12 }}
           touchPitch={false}
-          onLongPress={e => {
+          onPress={e => {
+            if (searchOpen) {
+              // A tap on the map closes the search first.
+              Keyboard.dismiss();
+              setSearchOpen(false);
+              return;
+            }
             if (!groupId || calibrating) {
               return;
             }
             const [lon, lat] = e.nativeEvent.lngLat;
-            Vibration.vibrate(40); // the hold registered
-            ask(
-              'Meeting point here?',
-              'Name it on the next screen, then pin it for the crew.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Set it here',
-                  onPress: () =>
-                    navigation.navigate('Meet', { groupId, at: { lat, lon } }),
-                },
-              ],
-            );
+            setPick({ lat, lon });
           }}
         >
           {eventMap?.uri && showEventMap && !calibrating ? (
@@ -428,6 +423,15 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                 <View style={styles.diamond} />
                 <Text style={styles.markerLabel}>{meet.label}</Text>
               </Pressable>
+            </Marker>
+          ) : null}
+
+          {pick ? (
+            <Marker id="pick" lngLat={[pick.lon, pick.lat]} anchor="center">
+              <View style={styles.markerWrap}>
+                <View style={[styles.diamond, styles.pickDiamond]} />
+                <Text style={styles.markerLabel}>Here?</Text>
+              </View>
             </Marker>
           ) : null}
 
@@ -595,7 +599,42 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
           </View>
         ) : null}
 
-        {groupId && !calibrating && !searchOpen ? (
+        {groupId && !calibrating && !searchOpen && pick ? (
+          <View
+            style={[
+              styles.pickCard,
+              { backgroundColor: theme.surface, borderColor: theme.ink },
+              hardShadow(theme.ink),
+            ]}
+          >
+            <Text style={[type.label(13, 0.02), { color: theme.text }]}>
+              Meeting point here?
+            </Text>
+            <Text style={[type.meta(11.5), { color: theme.muted }]}>
+              Tap elsewhere to move it. You name it next.
+            </Text>
+            <View style={styles.row}>
+              <Button
+                label="Set it here"
+                icon="pin"
+                compact
+                onPress={() => {
+                  const at = pick;
+                  setPick(null);
+                  navigation.navigate('Meet', { groupId, at });
+                }}
+                style={styles.flex}
+              />
+              <Button
+                label="Cancel"
+                variant="secondary"
+                compact
+                onPress={() => setPick(null)}
+                style={[styles.flex, styles.gap]}
+              />
+            </View>
+          </View>
+        ) : groupId && !calibrating && !searchOpen ? (
           <View
             pointerEvents="none"
             style={[
@@ -604,7 +643,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
               hardShadow(palette.ink),
             ]}
           >
-            <Text style={styles.hintTitle}>Hold anywhere</Text>
+            <Text style={styles.hintTitle}>Tap anywhere</Text>
             <Text style={styles.hintBody}>to set the meeting point</Text>
           </View>
         ) : null}
@@ -941,6 +980,17 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     transform: [{ rotate: '-2deg' }],
   },
+  pickCard: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 12,
+    borderWidth: BORDER,
+    borderRadius: 14,
+    padding: 12,
+    gap: 2,
+  },
+  pickDiamond: { backgroundColor: palette.pink },
   hintTitle: { ...type.display(16), color: palette.ink },
   hintBody: { ...type.label(11, 0.04), color: palette.ink, marginTop: 1 },
   panel: {

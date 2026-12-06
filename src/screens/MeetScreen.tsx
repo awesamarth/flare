@@ -134,7 +134,7 @@ export function MeetScreen({ navigation, route }: ScreenProps<'Meet'>) {
         />
         <Text style={[type.meta(12), { color: theme.muted }]}>
           {at
-            ? 'Uses the spot you held down on the map.'
+            ? 'Uses the spot you picked on the map.'
             : position
             ? `Uses where you're standing now (GPS ±${Math.round(
                 position.acc,

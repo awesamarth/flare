@@ -191,12 +191,12 @@ function watchBluetooth() {
   }
   const isOn = FlareNative.isBluetoothOn;
   bluetoothTimer = setInterval(async () => {
-    const on = await isOn().catch(() => null);
+    const btOn = await isOn().catch(() => null);
     const status = runtime().meshStatus;
-    if (on === false && status === 'running') {
+    if (btOn === false && status === 'running') {
       await stopMesh();
       runtime().set({ meshStatus: 'bluetooth_off' });
-    } else if (on === true && status === 'bluetooth_off' && !starting) {
+    } else if (btOn === true && status === 'bluetooth_off' && !starting) {
       startMesh().catch(() => {});
     }
   }, 4000);
