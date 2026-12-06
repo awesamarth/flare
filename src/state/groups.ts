@@ -110,6 +110,8 @@ export type Group = {
    */
   beaconEnds?: Record<string, number>;
   eventMap?: EventMap | null;
+  /** Ticked on the "Before the gig" list: live location shared outside Flare too. */
+  backupShared?: boolean;
 };
 
 export type PendingJoin = {

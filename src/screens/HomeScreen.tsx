@@ -29,7 +29,8 @@ import { formatAgo, shortAddress } from '../lib/time';
 import { useGroupRadar } from '../lib/useGroupRadar';
 import { useNow } from '../lib/useNow';
 import type { ScreenProps } from '../navigation/types';
-import { requestPocketMode, setLocationSharing } from '../services/location';
+import { setLocationSharing } from '../services/location';
+import { usePrep } from '../lib/prep';
 import { openCode } from '../services/codes';
 import { sendPing, startMesh } from '../services/mesh';
 import { scanQr } from '../services/scanner';
@@ -56,7 +57,6 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const heading = useRuntime(s => s.heading);
   const headingAvailable = useRuntime(s => s.headingAvailable);
   const proximity = useRuntime(s => s.proximity);
-  const backgroundLocation = useRuntime(s => s.backgroundLocation);
   const shareLocation = useProfile(s => s.shareLocation);
   const myAddress = useProfile(s => s.address);
 
@@ -92,6 +92,8 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const totalUnread = Object.values(unread).reduce((sum, n) => sum + n, 0);
   const groupUnread = group ? unread[groupConv(group.id)] ?? 0 : 0;
   const requests = group ? Object.keys(group.joinRequests).length : 0;
+  const prep = usePrep(group);
+  const prepLeft = prep.filter(i => !i.done).length;
   const sosMembers = members.filter(m => m.sos?.active);
   const sosTitle =
     sosMembers.length > 1
@@ -353,20 +355,13 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
           body="Tap to let them in"
         />
       ) : null}
-      {group &&
-      shareLocation &&
-      locationStatus === 'ok' &&
-      !backgroundLocation &&
-      !beacon &&
-      requests === 0 ? (
+      {group && prepLeft > 0 && !beacon && requests === 0 ? (
         <Notice
-          onPress={() =>
-            requestPocketMode().catch(e =>
-              ask('Could not ask', e instanceof Error ? e.message : String(e)),
-            )
-          }
-          title="Keep sharing from your pocket"
-          body="Allow location all the time"
+          onPress={() => navigation.navigate('Prep', { groupId: group.id })}
+          title="Before the gig"
+          body={`${prep.length - prepLeft} of ${
+            prep.length
+          } ready · so nobody gets lost`}
         />
       ) : null}
 

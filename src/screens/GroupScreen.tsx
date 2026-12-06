@@ -16,6 +16,8 @@ import { formatRange, isFresh, rssiToRange } from '../lib/proximity';
 import { formatAgo, shortAddress } from '../lib/time';
 import { STALE_MS, useGroupRadar } from '../lib/useGroupRadar';
 import { useNow } from '../lib/useNow';
+import { usePrep } from '../lib/prep';
+import { Icon } from '../components/Icon';
 import type { ScreenProps } from '../navigation/types';
 import {
   approveJoin,
@@ -43,6 +45,7 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
   const meshRunning = useRuntime(s => s.meshStatus === 'running');
   const proximity = useRuntime(s => s.proximity);
   const { members, located } = useGroupRadar(group, now, theme.faint);
+  const prep = usePrep(group);
   const [busy, setBusy] = useState<string | null>(null);
   // Admin only: the SDK refuses a rename from anyone else.
   const [editingName, setEditingName] = useState(false);
@@ -251,6 +254,25 @@ export function GroupScreen({ navigation, route }: ScreenProps<'Group'>) {
           disabled={!meshRunning}
           onPress={() => navigation.navigate('ShareCode', { groupId })}
         />
+        <Card style={styles.prep}>
+          <Row
+            last
+            accessibilityLabel="Before the gig checklist"
+            onPress={() => navigation.navigate('Prep', { groupId })}
+          >
+            <View style={styles.flex}>
+              <Text style={[type.label(13, 0.02), { color: theme.text }]}>
+                Before the gig
+              </Text>
+              <Text style={[type.meta(11.5), { color: theme.muted }]}>
+                {`${prep.filter(i => i.done).length} of ${
+                  prep.length
+                } ready · meeting point, offline map, backups`}
+              </Text>
+            </View>
+            <Icon name="chevron" size={16} color={theme.muted} />
+          </Row>
+        </Card>
 
         {requests.length > 0 ? (
           <>
@@ -491,6 +513,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 10, marginTop: 26 },
   leave: { marginTop: 10 },
   rename: { gap: 10, marginBottom: 14 },
+  prep: { marginTop: 14, paddingVertical: 2 },
   renameActions: { flexDirection: 'row', gap: 9 },
   onPinkSoft: { color: palette.ink, opacity: 0.75 },
 });
