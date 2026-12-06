@@ -60,7 +60,7 @@ type Calibration = {
 };
 
 export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
-  const { groupId } = route.params;
+  const { groupId, focus } = route.params;
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const now = useNow(5000);
@@ -421,7 +421,7 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
     m => m.loc && recentEnough(m.loc.ts, now),
   );
   const meet = group?.meet;
-  const start = position ?? members[0]?.loc ?? meet ?? undefined;
+  const start = focus ?? position ?? members[0]?.loc ?? meet ?? undefined;
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>

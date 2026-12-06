@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BORDER,
@@ -23,6 +23,7 @@ import { clearMeet, setMeetHere } from '../services/meet';
 import { useGroups } from '../state/groups';
 import { useRuntime } from '../state/runtime';
 import { palette, type, useTheme } from '../theme';
+import { Icon } from '../components/Icon';
 import { ask } from '../lib/ask';
 
 /** See, set or clear the group's meeting point. Anyone in the group can. */
@@ -77,36 +78,64 @@ export function MeetScreen({ navigation, route }: ScreenProps<'Meet'>) {
         keyboardShouldPersistTaps="always"
       >
         {meet ? (
-          <Card background={palette.lime}>
-            <View style={styles.row}>
-              <View style={[styles.diamond, { borderColor: palette.ink }]} />
-              <Text
-                style={[type.display(22), styles.flex, { color: palette.ink }]}
-              >
-                {meet.label}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${meet.label}. Open it on the map`}
+            onPress={() =>
+              navigation.navigate('Map', {
+                groupId,
+                focus: { lat: meet.lat, lon: meet.lon },
+              })
+            }
+            style={({ pressed }) => pressed && styles.sunk}
+          >
+            <Card background={palette.lime}>
+              <View style={styles.row}>
+                <View style={[styles.diamond, { borderColor: palette.ink }]} />
+                <Text
+                  style={[
+                    type.display(22),
+                    styles.flex,
+                    { color: palette.ink },
+                  ]}
+                >
+                  {meet.label}
+                </Text>
+              </View>
+              {meet.when ? (
+                <Text
+                  style={[type.label(13, 0.04), styles.when, styles.onLime]}
+                >
+                  {meet.when}
+                </Text>
+              ) : null}
+              {where ? (
+                <Text style={[type.display(18), styles.where, styles.onLime]}>
+                  {where.distance <=
+                  Math.max(10, meet.acc + (position?.acc ?? 0))
+                    ? "You're about here"
+                    : `${formatDistance(where.distance)} ${
+                        heading
+                          ? relativeDirection(where.bearing - heading.deg)
+                          : compassPoint(where.bearing)
+                      }`}
+                </Text>
+              ) : null}
+              <Text style={[type.meta(12), styles.meta, styles.onLimeSoft]}>
+                Set by {meet.byName ?? shortAddress(meet.by)}{' '}
+                {formatAgo(meet.ts, now)} · pinned ±{formatDistance(meet.acc)}
               </Text>
-            </View>
-            {meet.when ? (
-              <Text style={[type.label(13, 0.04), styles.when, styles.onLime]}>
-                {meet.when}
-              </Text>
-            ) : null}
-            {where ? (
-              <Text style={[type.display(18), styles.where, styles.onLime]}>
-                {where.distance <= Math.max(10, meet.acc + (position?.acc ?? 0))
-                  ? "You're about here"
-                  : `${formatDistance(where.distance)} ${
-                      heading
-                        ? relativeDirection(where.bearing - heading.deg)
-                        : compassPoint(where.bearing)
-                    }`}
-              </Text>
-            ) : null}
-            <Text style={[type.meta(12), styles.meta, styles.onLimeSoft]}>
-              Set by {meet.byName ?? shortAddress(meet.by)}{' '}
-              {formatAgo(meet.ts, now)} · pinned ±{formatDistance(meet.acc)}
-            </Text>
-          </Card>
+              <View style={[styles.openMap, { borderColor: palette.ink }]}>
+                <Icon name="map" size={16} color={palette.ink} />
+                <Text
+                  style={[type.label(12, 0.06), styles.flex, styles.onLime]}
+                >
+                  Open map
+                </Text>
+                <Icon name="chevron" size={16} color={palette.ink} />
+              </View>
+            </Card>
+          </Pressable>
         ) : (
           <Text style={[type.body(14), { color: theme.muted }]}>
             No meeting point yet. Stand at the spot and pin it, so anyone who
@@ -207,6 +236,15 @@ const styles = StyleSheet.create({
   meta: { marginTop: 8 },
   onLime: { color: palette.ink },
   onLimeSoft: { color: palette.ink, opacity: 0.7 },
+  openMap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1.5,
+  },
+  sunk: { transform: [{ translateX: 2 }, { translateY: 2 }] },
   section: { marginTop: 24 },
   input: { marginBottom: 10 },
   cta: { marginTop: 16 },

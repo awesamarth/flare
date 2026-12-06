@@ -16,7 +16,8 @@ export type RootStackParamList = {
   Find: { address: string; groupId?: string };
   /** `at`: a spot held down on the map, to pin instead of our GPS. */
   Meet: { groupId: string; at?: { lat: number; lon: number } };
-  Map: { groupId?: string };
+  /** `focus`: open centred here (e.g. the meeting point) instead of on us. */
+  Map: { groupId?: string; focus?: { lat: number; lon: number } };
 };
 
 export type ScreenProps<T extends keyof RootStackParamList> =
