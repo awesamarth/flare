@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   View,
+  type GestureResponderEvent,
   type LayoutRectangle,
 } from 'react-native';
 import {
@@ -127,6 +128,75 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
     // Only the query re-runs a search, not every GPS update.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, searchOpen]);
+
+  // Map taps, handled on finger-up. MapLibre's own onPress waits out the
+  // double-tap timeout (~300 ms) first, which made the pin feel laggy.
+  const mapWrapRef = useRef<View>(null);
+  const mapOrigin = useRef({ x: 0, y: 0 });
+  const touch = useRef<{ x: number; y: number; at: number } | null>(null);
+  const lastTap = useRef<{
+    x: number;
+    y: number;
+    at: number;
+    before: { lat: number; lon: number } | null;
+  } | null>(null);
+  const markerTouched = useRef(false);
+  const markerPressIn = () => {
+    markerTouched.current = true;
+  };
+
+  const onMapTouchStart = (e: GestureResponderEvent) => {
+    const { touches, pageX, pageY } = e.nativeEvent;
+    // A second finger means pinch or rotate, never a tap.
+    touch.current =
+      touches.length === 1 ? { x: pageX, y: pageY, at: Date.now() } : null;
+  };
+  const onMapTouchMove = (e: GestureResponderEvent) => {
+    const t = touch.current;
+    const { pageX, pageY, touches } = e.nativeEvent;
+    if (
+      t &&
+      (touches.length > 1 || Math.hypot(pageX - t.x, pageY - t.y) > 10)
+    ) {
+      touch.current = null; // a pan
+    }
+  };
+  const onMapTouchEnd = (e: GestureResponderEvent) => {
+    const t = touch.current;
+    touch.current = null;
+    const onMarker = markerTouched.current;
+    markerTouched.current = false;
+    if (!t || onMarker || Date.now() - t.at > 500) {
+      return;
+    }
+    if (searchOpen) {
+      // A tap on the map closes the search first.
+      Keyboard.dismiss();
+      setSearchOpen(false);
+      return;
+    }
+    if (!groupId || calibrating) {
+      return;
+    }
+    const { pageX, pageY } = e.nativeEvent;
+    const now_ = Date.now();
+    const prev = lastTap.current;
+    if (
+      prev &&
+      now_ - prev.at < 300 &&
+      Math.hypot(pageX - prev.x, pageY - prev.y) < 40
+    ) {
+      // Second tap of a double-tap: that's MapLibre's zoom, not a pick.
+      lastTap.current = null;
+      setPick(prev.before);
+      return;
+    }
+    lastTap.current = { x: pageX, y: pageY, at: now_, before: pick };
+    mapRef.current
+      ?.unproject([pageX - mapOrigin.current.x, pageY - mapOrigin.current.y])
+      .then(([lon, lat]) => setPick({ lat, lon }))
+      .catch(() => {});
+  };
 
   const pickPlace = (place: Place) => {
     Keyboard.dismiss();
@@ -368,149 +438,156 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
         style={[styles.flex, styles.mapFrame, { borderColor: theme.ink }]}
         onLayout={e => setMapBox(e.nativeEvent.layout)}
       >
-        <Map
-          ref={mapRef}
+        <View
+          ref={mapWrapRef}
           style={styles.flex}
-          mapStyle={MAP_STYLE}
-          logo={false}
-          attribution
-          compass
-          compassPosition={{ top: 76, left: 12 }}
-          touchPitch={false}
-          onPress={e => {
-            if (searchOpen) {
-              // A tap on the map closes the search first.
-              Keyboard.dismiss();
-              setSearchOpen(false);
-              return;
-            }
-            if (!groupId || calibrating) {
-              return;
-            }
-            const [lon, lat] = e.nativeEvent.lngLat;
-            setPick({ lat, lon });
-          }}
+          onLayout={() =>
+            mapWrapRef.current?.measure((_x, _y, _w, _h, pageX, pageY) => {
+              mapOrigin.current = { x: pageX, y: pageY };
+            })
+          }
+          onTouchStart={onMapTouchStart}
+          onTouchMove={onMapTouchMove}
+          onTouchEnd={onMapTouchEnd}
         >
-          {eventMap?.uri && showEventMap && !calibrating ? (
-            <ImageSource
-              id="eventmap"
-              url={normalizeFileUri(eventMap.uri)}
-              coordinates={eventMap.corners}
-            >
-              <Layer
-                id="eventmap-layer"
-                type="raster"
-                paint={{ 'raster-opacity': OVERLAY_OPACITY }}
-              />
-            </ImageSource>
-          ) : null}
-
-          <Camera
-            ref={cameraRef}
-            initialViewState={
-              start ? { center: [start.lon, start.lat], zoom: 16 } : { zoom: 2 }
-            }
-          />
-
-          {meet ? (
-            <Marker id="meet" lngLat={[meet.lon, meet.lat]} anchor="center">
-              <Pressable
-                onPress={() =>
-                  groupId && navigation.navigate('Meet', { groupId })
-                }
-                style={styles.markerWrap}
+          <Map
+            ref={mapRef}
+            style={styles.flex}
+            mapStyle={MAP_STYLE}
+            logo={false}
+            attribution
+            compass
+            compassPosition={{ top: 76, left: 12 }}
+            touchPitch={false}
+          >
+            {eventMap?.uri && showEventMap && !calibrating ? (
+              <ImageSource
+                id="eventmap"
+                url={normalizeFileUri(eventMap.uri)}
+                coordinates={eventMap.corners}
               >
-                <View style={styles.diamond} />
-                <Text style={styles.markerLabel}>{meet.label}</Text>
-              </Pressable>
-            </Marker>
-          ) : null}
+                <Layer
+                  id="eventmap-layer"
+                  type="raster"
+                  paint={{ 'raster-opacity': OVERLAY_OPACITY }}
+                />
+              </ImageSource>
+            ) : null}
 
-          {pick ? (
-            <Marker id="pick" lngLat={[pick.lon, pick.lat]} anchor="center">
-              <View style={styles.markerWrap}>
-                <View style={[styles.diamond, styles.pickDiamond]} />
-                <Text style={styles.markerLabel}>Here?</Text>
-              </View>
-            </Marker>
-          ) : null}
+            <Camera
+              ref={cameraRef}
+              initialViewState={
+                start
+                  ? { center: [start.lon, start.lat], zoom: 16 }
+                  : { zoom: 2 }
+              }
+            />
 
-          {members.map(m =>
-            m.loc ? (
-              <Marker
-                key={m.address}
-                id={m.address}
-                lngLat={[m.loc.lon, m.loc.lat]}
-                anchor="center"
-              >
+            {meet ? (
+              <Marker id="meet" lngLat={[meet.lon, meet.lat]} anchor="center">
                 <Pressable
+                  onPressIn={markerPressIn}
                   onPress={() =>
-                    navigation.navigate('Find', { address: m.address, groupId })
+                    groupId && navigation.navigate('Meet', { groupId })
                   }
-                  style={[
-                    styles.markerWrap,
-                    now - m.loc.ts > STALE_MS && styles.stale,
-                  ]}
+                  style={styles.markerWrap}
                 >
-                  <View
-                    style={[
-                      styles.dot,
-                      { backgroundColor: m.color ?? theme.faint },
-                      m.sos?.active && styles.dotSos,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.dotText,
-                        { color: textOn(m.color ?? '#888888') },
-                      ]}
-                    >
-                      {(m.name ?? '?').slice(0, 1).toUpperCase()}
-                    </Text>
-                  </View>
-                  <Text style={styles.markerLabel}>
-                    {m.name ?? shortAddress(m.address)} ·{' '}
-                    {formatAgo(m.loc.ts, now)}
-                  </Text>
+                  <View style={styles.diamond} />
+                  <Text style={styles.markerLabel}>{meet.label}</Text>
                 </Pressable>
               </Marker>
-            ) : null,
-          )}
+            ) : null}
 
-          {target ? (
-            <Marker
-              id="target"
-              lngLat={[target.lon, target.lat]}
-              anchor="bottom"
-            >
-              <View style={styles.markerWrap}>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.targetLabel,
-                    { borderColor: palette.ink },
-                    hardShadow(palette.ink, 2),
-                  ]}
+            {pick ? (
+              <Marker id="pick" lngLat={[pick.lon, pick.lat]} anchor="center">
+                <View style={styles.markerWrap}>
+                  <View style={[styles.diamond, styles.pickDiamond]} />
+                  <Text style={styles.markerLabel}>Here?</Text>
+                </View>
+              </Marker>
+            ) : null}
+
+            {members.map(m =>
+              m.loc ? (
+                <Marker
+                  key={m.address}
+                  id={m.address}
+                  lngLat={[m.loc.lon, m.loc.lat]}
+                  anchor="center"
                 >
-                  {target.name}
-                </Text>
-                <View style={styles.targetStem} />
-              </View>
-            </Marker>
-          ) : null}
+                  <Pressable
+                    onPressIn={markerPressIn}
+                    onPress={() =>
+                      navigation.navigate('Find', {
+                        address: m.address,
+                        groupId,
+                      })
+                    }
+                    style={[
+                      styles.markerWrap,
+                      now - m.loc.ts > STALE_MS && styles.stale,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.dot,
+                        { backgroundColor: m.color ?? theme.faint },
+                        m.sos?.active && styles.dotSos,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.dotText,
+                          { color: textOn(m.color ?? '#888888') },
+                        ]}
+                      >
+                        {(m.name ?? '?').slice(0, 1).toUpperCase()}
+                      </Text>
+                    </View>
+                    <Text style={styles.markerLabel}>
+                      {m.name ?? shortAddress(m.address)} ·{' '}
+                      {formatAgo(m.loc.ts, now)}
+                    </Text>
+                  </Pressable>
+                </Marker>
+              ) : null,
+            )}
 
-          {position ? (
-            <Marker
-              id="me"
-              lngLat={[position.lon, position.lat]}
-              anchor="center"
-            >
-              <View style={styles.me}>
-                <View style={styles.meDot} />
-              </View>
-            </Marker>
-          ) : null}
-        </Map>
+            {target ? (
+              <Marker
+                id="target"
+                lngLat={[target.lon, target.lat]}
+                anchor="bottom"
+              >
+                <View style={styles.markerWrap}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.targetLabel,
+                      { borderColor: palette.ink },
+                      hardShadow(palette.ink, 2),
+                    ]}
+                  >
+                    {target.name}
+                  </Text>
+                  <View style={styles.targetStem} />
+                </View>
+              </Marker>
+            ) : null}
+
+            {position ? (
+              <Marker
+                id="me"
+                lngLat={[position.lon, position.lat]}
+                anchor="center"
+              >
+                <View style={styles.me}>
+                  <View style={styles.meDot} />
+                </View>
+              </Marker>
+            ) : null}
+          </Map>
+        </View>
 
         {!calibrating ? (
           <View style={styles.searchWrap}>
