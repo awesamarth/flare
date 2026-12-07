@@ -245,34 +245,11 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
         },
       ]}
     >
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Crews and chats"
-          onPress={() => navigation.navigate('Groups')}
-          style={styles.titleBox}
-        >
-          <View style={styles.eyebrowRow}>
-            <Sticker label="Flare" />
-            <Text style={[type.label(10.5, 0.1), { color: theme.muted }]}>
-              Crews
-            </Text>
-            <View style={styles.down}>
-              <Icon name="chevron" size={13} color={theme.muted} />
-            </View>
-            <Count count={totalUnread} />
-          </View>
-          <Text
-            style={[
-              type.display(32),
-              styles.title,
-              { color: sosOn ? palette.red : theme.text },
-            ]}
-            numberOfLines={2}
-          >
-            {group?.name ?? 'No crew yet'}
-          </Text>
-        </Pressable>
+      {/* Two rows: sticker and status chips, then the crew name on its own
+          line. One row ran the "Crews" switcher under the SOS chip on
+          narrower phones. */}
+      <View style={styles.headerTop}>
+        <Sticker label="Flare" />
         <View style={styles.headerRight}>
           {group ? (
             <SosButton
@@ -291,6 +268,30 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
           />
         </View>
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Crews and chats"
+        onPress={() => navigation.navigate('Groups')}
+        hitSlop={6}
+        style={styles.titleRow}
+      >
+        <Text
+          style={[
+            type.display(32),
+            styles.title,
+            { color: sosOn ? palette.red : theme.text },
+          ]}
+          numberOfLines={2}
+        >
+          {group?.name ?? 'No crew yet'}
+        </Text>
+        <View style={styles.titleSide}>
+          <View style={styles.down}>
+            <Icon name="chevron" size={18} color={theme.muted} />
+          </View>
+          <Count count={totalUnread} />
+        </View>
+      </Pressable>
 
       {meshProblem ? (
         <Notice
@@ -846,16 +847,27 @@ const SHEET_ROW = 56;
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 18 },
   flex: { flex: 1, minWidth: 0 },
-  header: {
+  headerTop: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  titleBox: { flexShrink: 1, marginRight: 10 },
-  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  down: { transform: [{ rotate: '90deg' }], marginLeft: -4 },
-  title: { marginTop: 9 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    marginTop: 12,
+  },
+  titleSide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 6,
+  },
+  down: { transform: [{ rotate: '90deg' }] },
+  title: { flexShrink: 1 },
   notice: {
     marginTop: 12,
     borderWidth: BORDER,
