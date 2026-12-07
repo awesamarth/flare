@@ -698,7 +698,9 @@ export function MapScreen({ navigation, route }: ScreenProps<'Map'>) {
                 onPress={() => {
                   const at = pick;
                   setPick(null);
-                  navigation.navigate('Meet', { groupId, at });
+                  // Meet takes the map's place, so Back from it goes where
+                  // the map was opened from (Home), not back to the map.
+                  navigation.popTo('Meet', { groupId, at });
                 }}
                 style={styles.flex}
               />
