@@ -393,12 +393,15 @@ export function Card({
   style,
   flat,
   background,
+  edge,
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   /** No hard shadow, for cards inside cards or long lists. */
   flat?: boolean;
   background?: string;
+  /** Border and shadow colour, e.g. red while an SOS is on. */
+  edge?: string;
 }) {
   const theme = useTheme();
   return (
@@ -407,9 +410,9 @@ export function Card({
         styles.card,
         {
           backgroundColor: background ?? theme.surface,
-          borderColor: theme.ink,
+          borderColor: edge ?? theme.ink,
         },
-        flat ? null : hardShadow(theme.ink, 4),
+        flat ? null : hardShadow(edge ?? theme.ink, 4),
         style,
       ]}
     >

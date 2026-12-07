@@ -39,6 +39,8 @@ type Props = {
   /** Someone's live beacon (a call to gather), relative to us. */
   beacon?: { distance: number; bearing: number; name: string };
   onSelectBeacon?: () => void;
+  /** An SOS is on in the crew: the rim and rings turn red. */
+  alarm?: boolean;
 };
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -92,8 +94,10 @@ export function Radar({
   onSelectMeet,
   beacon,
   onSelectBeacon,
+  alarm,
 }: Props) {
   const theme = useTheme();
+  const rim = alarm ? palette.red : theme.ink;
   // Room for the north tab above and the hard shadow below-right.
   const center = size / 2 - SHADOW / 2;
   const disc = size / 2 - 14;
@@ -156,19 +160,14 @@ export function Radar({
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
-        <Circle
-          cx={center + SHADOW}
-          cy={center + SHADOW}
-          r={disc}
-          fill={theme.ink}
-        />
+        <Circle cx={center + SHADOW} cy={center + SHADOW} r={disc} fill={rim} />
         <Circle
           cx={center}
           cy={center}
           r={disc}
           fill={theme.surface}
-          stroke={theme.ink}
-          strokeWidth={2}
+          stroke={rim}
+          strokeWidth={alarm ? 3 : 2}
         />
         {[inner, range].map(m => (
           <Circle
@@ -176,7 +175,8 @@ export function Radar({
             cx={center}
             cy={center}
             r={toPx(m)}
-            stroke={theme.ring}
+            stroke={alarm ? palette.red : theme.ring}
+            strokeOpacity={alarm ? 0.45 : 1}
             strokeWidth={1.5}
             fill="none"
           />

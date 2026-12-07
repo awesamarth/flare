@@ -92,6 +92,8 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const groupUnread = group ? unread[groupConv(group.id)] ?? 0 : 0;
   const requests = group ? Object.keys(group.joinRequests).length : 0;
   const sosMembers = members.filter(m => m.sos?.active);
+  // Any SOS in this crew, ours or a friend's: Home turns red until it ends.
+  const sosOn = !!group?.mySos || sosMembers.length > 0;
   const sosTitle =
     sosMembers.length > 1
       ? `${sosMembers.length} friends sent an SOS`
@@ -261,7 +263,11 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
             <Count count={totalUnread} />
           </View>
           <Text
-            style={[type.display(32), styles.title, { color: theme.text }]}
+            style={[
+              type.display(32),
+              styles.title,
+              { color: sosOn ? palette.red : theme.text },
+            ]}
             numberOfLines={2}
           >
             {group?.name ?? 'No crew yet'}
@@ -383,6 +389,7 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
             }
             meet={meetWhere}
             beacon={beaconWhere}
+            alarm={sosOn}
             onSelectBeacon={
               beacon && group?.members[beacon.by]
                 ? () => setSelected(beacon.by)
@@ -426,7 +433,7 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
         ) : null}
       </Pressable>
 
-      <Card style={styles.sheet}>
+      <Card style={styles.sheet} edge={sosOn ? palette.red : undefined}>
         {!group ? (
           <>
             <Text style={[type.display(19), { color: theme.text }]}>
@@ -619,6 +626,29 @@ export function HomeScreen({ navigation }: ScreenProps<'Home'>) {
                 </View>
                 <Icon name="chevron" size={16} color="#FFFFFF" />
               </Pressable>
+            ) : group.mySos ? (
+              <View
+                style={[
+                  styles.sheetTop,
+                  styles.sosRow,
+                  { borderColor: theme.ink },
+                ]}
+              >
+                <View style={styles.flex}>
+                  <Text
+                    numberOfLines={1}
+                    style={[type.label(12.5, 0.03), styles.white]}
+                  >
+                    Your SOS is on
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[type.meta(11.5), styles.soft, styles.white]}
+                  >
+                    Your crew sees where you are · tap SOS ON to end it
+                  </Text>
+                </View>
+              </View>
             ) : (
               <Pressable
                 accessibilityRole="button"
