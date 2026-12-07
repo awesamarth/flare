@@ -1,5 +1,6 @@
 import { AppState, Linking, Platform, Vibration } from 'react-native';
 import { FlareNative } from './native';
+import { isDemoGroup } from '../lib/demo';
 import {
   ContentType,
   MessagePriority,
@@ -1220,7 +1221,12 @@ async function announce(groupId: string) {
   }
   const group = useGroups.getState().groups[groupId];
   const { name } = useProfile.getState();
-  if (!group || !name || Object.keys(group.members).length === 0) {
+  if (
+    !group ||
+    !name ||
+    isDemoGroup(groupId) ||
+    Object.keys(group.members).length === 0
+  ) {
     return;
   }
   await protocol.meshSendGroupMessage(
@@ -1251,7 +1257,7 @@ export async function broadcastLocationOff(): Promise<void> {
   }
   const ts = Date.now();
   for (const group of Object.values(useGroups.getState().groups)) {
-    if (Object.keys(group.members).length === 0) {
+    if (Object.keys(group.members).length === 0 || isDemoGroup(group.id)) {
       continue;
     }
     await protocol
@@ -1294,7 +1300,7 @@ export async function broadcastLocation(fix: LocationFix): Promise<boolean> {
   }
   const p = protocol;
   const groups = Object.values(useGroups.getState().groups).filter(
-    g => Object.keys(g.members).length > 0,
+    g => Object.keys(g.members).length > 0 && !isDemoGroup(g.id),
   );
   const now = Date.now();
   const linked = runtime().neighbors;
@@ -1355,8 +1361,9 @@ export async function createGroup(name: string): Promise<string> {
 
 /** Admin only: take someone out of the crew. They get told by the SDK. */
 export async function removeMember(groupId: string, address: string) {
-  const p = requireProtocol();
-  await p.meshRemoveFromGroup(groupId, address);
+  if (!isDemoGroup(groupId)) {
+    await requireProtocol().meshRemoveFromGroup(groupId, address);
+  }
   const groups = useGroups.getState();
   const group = groups.groups[groupId];
   if (group) {
@@ -1373,12 +1380,13 @@ export async function removeMember(groupId: string, address: string) {
 
 /** Admin only (the SDK refuses anyone else); every member gets the new name. */
 export async function renameGroup(groupId: string, name: string) {
-  const p = requireProtocol();
   const trimmed = name.trim();
   if (!trimmed) {
     throw new Error('The crew needs a name.');
   }
-  await p.meshRenameGroup(groupId, trimmed);
+  if (!isDemoGroup(groupId)) {
+    await requireProtocol().meshRenameGroup(groupId, trimmed);
+  }
   useGroups.getState().upsertGroup({ id: groupId, name: trimmed });
 }
 
@@ -1387,6 +1395,9 @@ export async function renameGroup(groupId: string, name: string) {
  * already is an admin (then nobody needs promoting).
  */
 export async function nextAdmin(groupId: string): Promise<string | null> {
+  if (isDemoGroup(groupId)) {
+    return null;
+  }
   const p = requireProtocol();
   const group = useGroups.getState().groups[groupId];
   const others = Object.keys(group?.members ?? {});
@@ -1409,11 +1420,13 @@ export async function nextAdmin(groupId: string): Promise<string | null> {
  * so an admin hands the crew to `successor` (from nextAdmin) first.
  */
 export async function leaveGroup(groupId: string, successor?: string | null) {
-  const p = requireProtocol();
-  if (successor) {
-    await p.meshSetMemberRole(groupId, successor, 'admin');
+  if (!isDemoGroup(groupId)) {
+    const p = requireProtocol();
+    if (successor) {
+      await p.meshSetMemberRole(groupId, successor, 'admin');
+    }
+    await p.meshLeaveGroup(groupId);
   }
-  await p.meshLeaveGroup(groupId);
   useGroups.getState().removeGroup(groupId);
   useMessages.getState().removeConversation(groupConv(groupId));
 }
@@ -1423,15 +1436,17 @@ export async function leaveGroup(groupId: string, successor?: string | null) {
  * Members out of range find out when their phone next hears from the mesh.
  */
 export async function deleteGroup(groupId: string) {
-  const p = requireProtocol();
   const group = useGroups.getState().groups[groupId];
   if (!group?.isAdmin) {
     throw new Error('Only the admin can delete the crew.');
   }
-  for (const address of Object.keys(group.members)) {
-    await p.meshRemoveFromGroup(groupId, address);
+  if (!isDemoGroup(groupId)) {
+    const p = requireProtocol();
+    for (const address of Object.keys(group.members)) {
+      await p.meshRemoveFromGroup(groupId, address);
+    }
+    await p.meshLeaveGroup(groupId);
   }
-  await p.meshLeaveGroup(groupId);
   useGroups.getState().removeGroup(groupId);
   useMessages.getState().removeConversation(groupConv(groupId));
 }
@@ -1606,6 +1621,22 @@ export async function sendChat(
     );
   }
 
+  if (conv.startsWith('g:') && isDemoGroup(conv.slice(2))) {
+    const recipients = Object.keys(
+      useGroups.getState().groups[conv.slice(2)]?.members ?? {},
+    ).length;
+    setTimeout(
+      () =>
+        messages.patch(conv, id, {
+          status: 'delivered',
+          recipients,
+          delivered: recipients,
+        }),
+      900,
+    );
+    return;
+  }
+
   try {
     const p = requireProtocol();
     if (conv.startsWith('g:')) {
@@ -1714,9 +1745,10 @@ export async function sendPhoto(conv: ConversationId, photo: OutgoingPhoto) {
 }
 
 export async function sendPing(groupId: string, to?: string) {
-  const p = requireProtocol();
+  // A demo crew (launch footage) lives on this phone only.
+  const p = isDemoGroup(groupId) ? null : requireProtocol();
   const id = makeId();
-  await p.meshSendGroupMessage(
+  await p?.meshSendGroupMessage(
     groupId,
     encodeGroup({ k: 'ping', id, to, ts: Date.now() }),
     'high',
@@ -1737,9 +1769,10 @@ export async function sendPing(groupId: string, to?: string) {
 }
 
 export async function sendSos(groupId: string, active: boolean) {
-  const p = requireProtocol();
+  // A demo crew (launch footage) lives on this phone only.
+  const p = isDemoGroup(groupId) ? null : requireProtocol();
   const id = makeId();
-  await p.meshSendGroupMessage(
+  await p?.meshSendGroupMessage(
     groupId,
     encodeGroup({
       k: 'sos',
@@ -1770,7 +1803,8 @@ export async function sendSos(groupId: string, active: boolean) {
  * we're standing right now.
  */
 export async function sendBeacon(groupId: string, active: boolean) {
-  const p = requireProtocol();
+  // A demo crew (launch footage) lives on this phone only.
+  const p = isDemoGroup(groupId) ? null : requireProtocol();
   const group = useGroups.getState().groups[groupId];
   const position = runtime().position;
   if (active && !position) {
@@ -1785,7 +1819,7 @@ export async function sendBeacon(groupId: string, active: boolean) {
     return;
   }
   const ts = Date.now();
-  await p.meshSendGroupMessage(
+  await p?.meshSendGroupMessage(
     groupId,
     encodeGroup({
       k: 'beacon',

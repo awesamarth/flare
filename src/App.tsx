@@ -36,6 +36,7 @@ import { directConv } from './state/messages';
 import { useProfile } from './state/profile';
 import { useRuntime } from './state/runtime';
 import { useTheme } from './theme';
+import { resumeDemo } from './lib/demo';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -47,6 +48,9 @@ function useServices(enabled: boolean) {
     }
     let stopLinks: (() => void) | undefined;
     const boot = async () => {
+      if (__DEV__) {
+        resumeDemo();
+      }
       await startMesh();
       // Links act through the mesh, so only listen once it's up.
       stopLinks ??= listenForLinks();

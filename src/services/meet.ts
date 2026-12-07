@@ -2,6 +2,7 @@ import { DataStore } from '@offline-protocol/mesh-sdk';
 import { useGroups, type MeetPoint } from '../state/groups';
 import { useProfile } from '../state/profile';
 import { useRuntime } from '../state/runtime';
+import { isDemoGroup } from '../lib/demo';
 
 /**
  * The group's meeting point lives in a replicated document (space = group
@@ -50,7 +51,7 @@ function parse(raw: string): MeetPoint | null {
 
 /** Pull the latest meeting point for a group into the store. */
 export async function loadMeet(groupId: string) {
-  if (!useGroups.getState().groups[groupId]) {
+  if (!useGroups.getState().groups[groupId] || isDemoGroup(groupId)) {
     return;
   }
   try {
@@ -92,12 +93,16 @@ export async function setMeetHere(
     byName: name ?? undefined,
     ts: Date.now(),
   };
-  await write(groupId, JSON.stringify(meet));
+  if (!isDemoGroup(groupId)) {
+    await write(groupId, JSON.stringify(meet));
+  }
   useGroups.getState().upsertGroup({ id: groupId, meet });
 }
 
 export async function clearMeet(groupId: string) {
-  await write(groupId, JSON.stringify({ cleared: true, ts: Date.now() }));
+  if (!isDemoGroup(groupId)) {
+    await write(groupId, JSON.stringify({ cleared: true, ts: Date.now() }));
+  }
   useGroups.getState().upsertGroup({ id: groupId, meet: null });
 }
 
