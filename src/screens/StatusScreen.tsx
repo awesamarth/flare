@@ -214,9 +214,7 @@ export function StatusScreen({ navigation }: ScreenProps<'Status'>) {
 
         {__DEV__ ? (
           <>
-            <SectionTitle style={styles.section}>
-              Demo crew · debug only
-            </SectionTitle>
+            <SectionTitle style={styles.section}>Demo crew</SectionTitle>
             <Card>
               <Text style={[type.body(12.5), { color: theme.muted }]}>
                 Five made-up friends around you, for screenshots. Stays on this
