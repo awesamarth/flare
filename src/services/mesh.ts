@@ -1353,6 +1353,14 @@ export async function createGroup(name: string): Promise<string> {
   return info.groupId;
 }
 
+/**
+ * The SDK no longer knows this crew (it was already left or deleted there), so
+ * there is nothing left to undo on the mesh; the app can just drop it.
+ */
+function sdkForgotGroup(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === 'GroupNotFound';
+}
+
 /** Admin only: take someone out of the crew. They get told by the SDK. */
 export async function removeMember(groupId: string, address: string) {
   const p = requireProtocol();
@@ -1410,10 +1418,16 @@ export async function nextAdmin(groupId: string): Promise<string | null> {
  */
 export async function leaveGroup(groupId: string, successor?: string | null) {
   const p = requireProtocol();
-  if (successor) {
-    await p.meshSetMemberRole(groupId, successor, 'admin');
+  try {
+    if (successor) {
+      await p.meshSetMemberRole(groupId, successor, 'admin');
+    }
+    await p.meshLeaveGroup(groupId);
+  } catch (error) {
+    if (!sdkForgotGroup(error)) {
+      throw error;
+    }
   }
-  await p.meshLeaveGroup(groupId);
   useGroups.getState().removeGroup(groupId);
   useMessages.getState().removeConversation(groupConv(groupId));
 }
@@ -1428,10 +1442,16 @@ export async function deleteGroup(groupId: string) {
   if (!group?.isAdmin) {
     throw new Error('Only the admin can delete the crew.');
   }
-  for (const address of Object.keys(group.members)) {
-    await p.meshRemoveFromGroup(groupId, address);
+  try {
+    for (const address of Object.keys(group.members)) {
+      await p.meshRemoveFromGroup(groupId, address);
+    }
+    await p.meshLeaveGroup(groupId);
+  } catch (error) {
+    if (!sdkForgotGroup(error)) {
+      throw error;
+    }
   }
-  await p.meshLeaveGroup(groupId);
   useGroups.getState().removeGroup(groupId);
   useMessages.getState().removeConversation(groupConv(groupId));
 }
