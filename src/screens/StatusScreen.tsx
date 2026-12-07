@@ -23,15 +23,6 @@ import { useProfile } from '../state/profile';
 import { useRuntime } from '../state/runtime';
 import { palette, type, useTheme } from '../theme';
 import { ask } from '../lib/ask';
-import {
-  DEMO_GROUP,
-  clearDemo,
-  demoBeacon,
-  demoIncoming,
-  demoSos,
-  seedDemo,
-} from '../lib/demo';
-import { useGroups } from '../state/groups';
 
 const STATUS_WORDS: Record<string, string> = {
   idle: 'Not started',
@@ -44,7 +35,6 @@ const STATUS_WORDS: Record<string, string> = {
 
 /** What's actually working right now. For users and for us when debugging. */
 export function StatusScreen({ navigation }: ScreenProps<'Status'>) {
-  const demoOn = useGroups(s => !!s.groups[DEMO_GROUP]);
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const now = useNow(2000);
@@ -212,45 +202,6 @@ export function StatusScreen({ navigation }: ScreenProps<'Status'>) {
           </>
         ) : null}
 
-        {__DEV__ ? (
-          <>
-            <SectionTitle style={styles.section}>Demo crew</SectionTitle>
-            <Card>
-              <Text style={[type.body(12.5), { color: theme.muted }]}>
-                Five made-up friends around you, for screenshots. Stays on this
-                phone, nothing goes over the mesh.
-              </Text>
-              <View style={styles.demoGrid}>
-                {(
-                  [
-                    [demoOn ? 'Reset demo' : 'Start demo', seedDemo],
-                    ['Message', () => demoIncoming()],
-                    ['Beacon on', () => demoBeacon(true)],
-                    ['Beacon off', () => demoBeacon(false)],
-                    ['SOS on', () => demoSos(true)],
-                    ['SOS off', () => demoSos(false)],
-                    ['Remove demo', clearDemo],
-                  ] as const
-                ).map(([label, action]) =>
-                  !demoOn && label !== 'Start demo' ? null : (
-                    <Button
-                      key={label}
-                      label={label}
-                      size="sm"
-                      variant={
-                        label === 'Start demo' || label === 'Reset demo'
-                          ? 'primary'
-                          : 'secondary'
-                      }
-                      onPress={() => action()}
-                    />
-                  ),
-                )}
-              </View>
-            </Card>
-          </>
-        ) : null}
-
         <SectionTitle style={styles.section}>Sensors</SectionTitle>
         <Card>
           {row('Location', runtime.locationStatus)}
@@ -280,7 +231,6 @@ export function StatusScreen({ navigation }: ScreenProps<'Status'>) {
 }
 
 const styles = StyleSheet.create({
-  demoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   flex: { flex: 1 },
   content: { paddingHorizontal: 18, paddingTop: 4 },
   section: { marginTop: 22 },
