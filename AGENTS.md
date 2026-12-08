@@ -59,7 +59,6 @@ Flare is a React Native mobile app concept for offline friend finding at crowded
 - Fonts: Archivo Black (display) and static Archivo weights in `assets/fonts` (OFL), linked with `bunx react-native-asset`. Use `fonts.*` / `type.*`, never `fontWeight` (Android picks the wrong face).
 - Every screen draws its own `TopBar`; the native stack header is off.
 - Copy says "crew", not "group". Minimal or no emojis.
-- HTML mockups that the app follows: `design/mockups/` (`wristband.html` Home, `screens.html` Chat/Group/Find, `icon.html`).
 
 ## Assets
 

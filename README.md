@@ -1,97 +1,62 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Flare
 
-# Getting Started
+Find your friends at gigs, festivals and treks, even with no signal.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+Flare puts your crew on a radar and lets you text them phone to phone. No mobile network, no internet, no account and no server.
 
-## Step 1: Start Metro
+<p align="center"><img src="media/flare-demo.gif" width="270" alt="Flare: the radar pointing at friends, distance to one of them, crew chat, a meeting point on the map, a friend's Beacon and an SOS"></p>
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Download
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+**[Get the latest APK](https://github.com/awesamarth/flare/releases/latest)** for Android 7.0 or newer (64-bit phones).
 
-```sh
-# Using npm
-npm start
+It isn't on the Play Store yet, so Android will ask you to allow installs from your browser or file manager. Everyone in the crew needs Flare.
 
-# OR using Yarn
-yarn start
-```
+## What it does
 
-## Step 2: Build and run your app
+- **Radar:** points to each friend, with the distance and how long ago their position came in.
+- **Crew chat:** works with zero signal, and shows how many people got each message.
+- **Ping:** makes a friend's phone ring so they look at it.
+- **Find:** hot/cold over Bluetooth when a friend is close.
+- **Meeting point:** drop it on the map. Save the map area before you lose signal and it works offline.
+- **Beacon:** calls the whole crew to where you're standing.
+- **SOS:** hold it and the whole crew sees where you are.
+- **Join a crew:** scan a QR code or open an invite link. The admin approves.
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+## How it works
 
-### Android
+Phones talk to each other directly over Bluetooth and Wi-Fi Direct, using the [Offline Protocol](https://github.com/Offline-Protocol/offline-protocol-sdk) mesh SDK. Your own position comes from the phone's GPS and compass, so the radar needs no network.
 
-```sh
-# Using npm
-npm run android
+Messages are encrypted, and the crew's data stays on the crew's phones. The more phones running Flare nearby, the further messages can travel.
 
-# OR using Yarn
-yarn android
-```
+## Status
 
-### iOS
+This is an early release. What has been tested:
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+- Two Android phones over Bluetooth: joining a crew, chat both ways, location, pings and notifications.
+- An Android phone and the iOS simulator on the same Wi-Fi.
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+Not tested yet: range in a real crowd, three or more phones relaying for each other, Wi-Fi Direct between real phones, and real iPhones. Bug reports from a real gig are very welcome.
 
-```sh
-bundle install
-```
+## Build it yourself
 
-Then, and every time you update your native dependencies, run:
+You need [Bun](https://bun.sh), the Android SDK and JDK 17.
 
 ```sh
-bundle exec pod install
+bun install
+bun run start            # Metro
+bun run android          # debug build on a connected phone
+bun run android:apk      # standalone APK (arm64)
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+The APK ends up in `android/app/build/outputs/apk/release/`.
 
-```sh
-# Using npm
-npm run ios
+For iOS: `cd ios && bundle exec pod install`, then open `ios/Flare.xcworkspace` in Xcode.
 
-# OR using Yarn
-yarn ios
-```
+## Built with
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+React Native, TypeScript, the [Offline Protocol mesh SDK](https://github.com/Offline-Protocol/offline-protocol-sdk), MapLibre, react-native-nitro-geolocation, MMKV and zustand. Fonts: Archivo and Archivo Black (SIL OFL).
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+## License
 
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Flare's own code is [MIT](LICENSE). It uses the Offline Protocol mesh SDK, which is licensed under AGPL-3.0, so builds of the app that include the SDK (like the APK) also fall under the AGPL's terms.

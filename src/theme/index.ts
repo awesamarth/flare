@@ -2,7 +2,7 @@ import { useColorScheme, type TextStyle } from 'react-native';
 
 /**
  * "Wristband" look: festival flyer / sticker sheet. Paper and ink, hard
- * shadows, acid lime as the action colour. See design/mockups/.
+ * shadows, acid lime as the action colour.
  */
 export type Theme = {
   dark: boolean;
